@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.6';
+  var VERSION = '0.29.7';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -1256,6 +1256,19 @@
     }).then(function () { setMeta('ghSeen', {}); return ghSync(true); }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); })
       .catch(function (e) { toast(e.message || 'Не вдалося підключитись'); });
   }
+  function ghToken() {
+    var g = gh(), token = (($('#gh-tok2') || {}).value || '').trim(); if (!g) return;
+    if (!/^(github_pat_|ghp_)/.test(token)) return toast('Токен має починатися з github_pat_');
+    if (!navigator.onLine) return toast('Потрібен інтернет');
+    toast('Перевіряю токен…');
+    fetch('https://api.github.com/repos/' + g.repo, { cache: 'no-store', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } }).then(function (r) {
+      if (r.status === 401) throw new Error('Цей токен теж не підходить');
+      if (r.status === 404) throw new Error('Токен не має доступу до ' + g.repo);
+      if (!r.ok) throw new Error('Помилка ' + r.status);
+      return setMeta('gh', Object.assign({}, g, { token: token }));
+    }).then(function () { return setMeta('ghErr', null); }).then(function () { toast('Токен замінено. Синхронізую…'); return ghSync(true); }).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); })
+      .catch(function (e) { toast(e.message || 'Не вдалося'); });
+  }
   function ghCard() {
     var g = gh();
     if (!g) return '<div class="sync-sub">' + icon('cloud', 18) + '<b>Через інтернет</b></div>' +
@@ -1265,6 +1278,8 @@
     var err = S.meta.ghErr;
     return '<div class="between"><div class="sync-sub">' + icon('cloud', 18) + '<b>Через інтернет</b></div><span class="small" id="gh-st" style="font-weight:700;' + (err ? 'color:#B91C1C' : 'color:#16A34A') + '">' + (err ? 'помилка' : S.meta.ghLast ? '✓ ' + tm(S.meta.ghLast) + (dt(S.meta.ghLast) !== dt(Date.now()) ? ' ' + dt(S.meta.ghLast) : '') : 'ще не було') + '</span></div>' +
       (err ? '<div class="small" style="color:#B91C1C">' + esc(err) + '</div>' : '') +
+      /* токен прострочений або відкликаний: заміна прямо тут, без відключення телефона */
+      (err && /401/.test(err) ? '<input id="gh-tok2" class="input" type="password" placeholder="Новий токен github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Новий токен"><button class="btn" data-act="ghToken">Замінити токен</button>' : '') +
       '<button class="btn" data-act="ghSync">' + icon('sync', 18) + 'Синхронізувати зараз</button>';
   }
 
@@ -4140,6 +4155,7 @@
       case 'peerDel': peerDel(el.getAttribute('data-v')); break;
       case 'peerShow': peerShow(el.getAttribute('data-v')); break;
       case 'ghConnect': ghConnect(); break;
+      case 'ghToken': ghToken(); break;
       case 'ghJoin': ghJoin(); break;
       case 'ghBase': closeSheet(); ghBaseUpload(); break;
       case 'ghSync': ghSync(true); break;
