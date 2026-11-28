@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.7';
+  var VERSION = '0.29.8';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -228,7 +228,7 @@
   function newVillage() { var v = village(); return v === ALL ? null : v; }
   function villagePoints(v) { var t = v || village(), out = []; S.points.forEach(function (p) { if (t === ALL || p.village === t) out.push(p); }); return out; }
   /* єдине сортування сіл і вулиць: за абеткою (українською), «Без села / Без вулиці» в кінці */
-  function ukSort(a, b) { var na = /^Без /.test(a), nb = /^Без /.test(b); if (na !== nb) return na ? 1 : -1; return String(a).localeCompare(String(b), 'uk', { sensitivity: 'base' }); }
+  function ukSort(a, b) { var na = /^Без /.test(a), nb = /^Без /.test(b); if (na !== nb) return na ? 1 : -1; return String(a).localeCompare(String(b), 'uk', { sensitivity: 'base', numeric: true }); }
   /* заголовки-літери для довгих списків: А, Б, В… */
   function letterHeads(opts) { var last = ''; return opts.map(function (o) { var L = (o.l || '').charAt(0).toUpperCase(); if (/^Без /.test(o.l)) L = '—'; if (L !== last && !o.head) { last = L; return Object.assign({}, o, { head: L }); } last = L; return o; }); }
   /* село вважається видаленим, лише якщо його видалили ПІСЛЯ останнього додавання: так село, яке колись
@@ -2659,7 +2659,7 @@
     var n = (prompt('Назва нового населеного пункту') || '').trim().replace(/\s+/g, ' ');
     if (!n) return;
     n = n.charAt(0).toUpperCase() + n.slice(1);
-    var key = function (t) { return t.toLowerCase().replace(/[^а-яіїєґa-z' ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); };
+    var key = function (t) { return t.toLowerCase().replace(/[^а-яіїєґa-z0-9' ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' '); };
     var same = villages().filter(function (x) { return key(x.name) === key(n); })[0];
     /* село вже є (наприклад, бачу його через свої точки) — все одно позначаємо як додане зараз, щоб воно дійшло й до колег */
     if (same) { var ad0 = Object.assign({}, S.meta.villAdded || {}); ad0[same.name] = Date.now(); var ex0 = (S.meta.extraVillages || []).filter(function (v) { return v !== same.name; }).concat([same.name]);
