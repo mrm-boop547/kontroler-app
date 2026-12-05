@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.9';
+  var VERSION = '0.29.10';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2772,13 +2772,30 @@
         if (k === 'r') { S.bulk.r = +t.getAttribute('data-v'); bulkDraw(); }
         else if (k === 'only') { S.bulk.only = !S.bulk.only; bulkDraw(); }
         else if (k === 'x') { S.bulk = null; bulkDraw(); render(); }
-        else if (k === 'go') bulkDel(); }); }
-    ui.innerHTML = '<div class="bigask-sh" style="gap:10px"><div class="between"><b style="font-size:20px">Видалити точки в червоному колі</b><button class="iconbtn" data-bk="x" aria-label="Скасувати" style="box-shadow:none;background:#F1F1F3;width:40px;height:40px">' + icon('close', 18, 2.4) + '</button></div>' +
+        else if (k === 'go') bulkDel();
+        else if (k === 'vil') bulkVillage(); }); }
+    ui.innerHTML = '<div class="bigask-sh" style="gap:10px"><div class="between"><b style="font-size:20px">Точки в червоному колі</b><button class="iconbtn" data-bk="x" aria-label="Скасувати" style="box-shadow:none;background:#F1F1F3;width:40px;height:40px">' + icon('close', 18, 2.4) + '</button></div>' +
       '<div class="small mute">Торкніться карти, щоб пересунути коло. Розмір кола:</div>' +
       '<div class="row" style="gap:6px;flex-wrap:wrap">' + [15, 25, 40, 60, 100].map(function (r) { return '<button class="chip' + (b.r === r ? ' on' : '') + '" data-bk="r" data-v="' + r + '" style="height:40px;padding:0 14px">' + r + ' м</button>'; }).join('') + '</div>' +
       (b.st ? '<button class="chip' + (b.only ? ' on' : '') + '" data-bk="only" style="height:40px;align-self:flex-start">' + (b.only ? '✓ ' : '') + 'Лише вулиця ' + esc(b.stName) + '</button>' : '') +
       '<div class="small" style="max-height:72px;overflow:auto;line-height:1.4">' + (L.length ? L.slice(0, 40).map(function (p) { return esc(addr0(p)); }).join(' · ') + (L.length > 40 ? ' …' : '') : 'У колі немає точок') + '</div>' +
-      '<button class="btn" data-bk="go" style="height:60px;background:#B91C1C;font-size:18px"' + (L.length ? '' : ' disabled') + '>Видалити ' + L.length + ' ' + plural(L.length, 'точку', 'точки', 'точок') + '</button></div>';
+      '<div class="row" style="gap:8px"><button class="btn" data-bk="vil" style="height:60px;font-size:17px;flex:1"' + (L.length ? '' : ' disabled') + '>Змінити село (' + L.length + ')</button>' +
+      '<button class="btn" data-bk="go" style="height:60px;background:#B91C1C;font-size:17px;flex:1"' + (L.length ? '' : ' disabled') + '>Видалити (' + L.length + ')</button></div></div>';
+  }
+  /* перенести всі точки кола в інше село (наприклад, внесли в сусіднє село помилково) */
+  function bulkVillage() {
+    var L = bulkList(); if (!L.length) return;
+    var cnt = {}; L.forEach(function (p) { var k = p.village || 'Без села'; cnt[k] = (cnt[k] || 0) + 1; });
+    var cur = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
+    pickVillageFor(cur === 'Без села' ? null : cur, function (v) {
+      if (!v) return;
+      var n = L.filter(function (p) { return p.village !== v; }).length; if (!n) return toast('Усі точки вже в селі ' + v);
+      bigAsk({ title: 'Перенести ' + n + ' ' + plural(n, 'точку', 'точки', 'точок') + ' в село ' + v + '?', text: 'Зараз: ' + Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(', ') + '. Зміниться на всіх телефонах після синхронізації.', a: 'Так, перенести', b: 'Скасувати' }).then(function (r) {
+        if (r !== 'a') return;
+        Promise.all(L.filter(function (p) { return p.village !== v; }).map(function (p) { p.village = v; return savePoint(p); })).then(function () {
+          S.route = null; invalidate(); toast('Перенесено в ' + v + ': ' + n); bulkDraw(); render(); });
+      });
+    });
   }
   function bulkDel() {
     var L = bulkList(); if (!L.length) return;
@@ -3446,7 +3463,7 @@
           '<div class="grid2" style="gap:8px"><label class="btn sec" for="pe-ph-m" style="height:50px">' + icon('camera', 18) + 'Лічильник</label><label class="btn sec" for="pe-ph-h" style="height:50px">' + icon('camera', 18) + 'Хвіртка, будинок</label></div>' +
           '<input id="pe-ph-m" type="file" accept="image/*" capture="environment" hidden data-kind="Лічильник"><input id="pe-ph-h" type="file" accept="image/*" capture="environment" hidden data-kind="Будинок">' + galRow('pe-ph') + '</div>' +
         '<button class="btn sec" data-pe="del" style="color:#B91C1C;height:46px">Видалити точку (дубль)</button>' +
-        '<button class="btn sec" data-pe="bulk" style="color:#B91C1C;height:46px">Видалити кілька точок навколо…</button>' +
+        '<button class="btn sec" data-pe="bulk" style="height:46px">Кілька точок навколо: змінити село або видалити…</button>' +
         '</div><div class="seals-foot"><button class="btn" data-pe="save" style="height:58px">Зберегти</button></div>';
     };
     ov.addEventListener('click', function (e) {
