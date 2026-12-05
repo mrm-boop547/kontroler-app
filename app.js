@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.8';
+  var VERSION = '0.29.9';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -202,18 +202,36 @@
     });
   }
   /* стискаємо фото до ~1280 px, JPEG — приблизно 150–250 КБ замість 4–8 МБ */
-  function compress(file) {
+  /* стиснення фото до 1280 px. Деякі фото з галереї (HDR / «Ultra HDR» на нових Android) браузер малює на canvas
+     чорним прямокутником. Тому: малюємо через createImageBitmap, перевіряємо, чи кадр не суцільно чорний,
+     і якщо так — пробуємо інший спосіб, а в крайньому разі зберігаємо оригінал без стиснення */
+  function isBlack(c) {
+    try { var t = document.createElement('canvas'); t.width = t.height = 16; var g = t.getContext('2d'); g.drawImage(c, 0, 0, 16, 16);
+      var d = g.getImageData(0, 0, 16, 16).data, mx = 0; for (var i = 0; i < d.length; i += 4) mx = Math.max(mx, d[i], d[i + 1], d[i + 2]); return mx < 8; } catch (x) { return false; }
+  }
+  function drawTo(src, w, h) {
+    var k = Math.min(1, 1280 / Math.max(w, h)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+  }
+  function toJpeg(c) { return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.72); }); }
+  function viaImg(file) {
     return new Promise(function (res, rej) {
       var img = new Image(), url = URL.createObjectURL(file);
-      img.onload = function () {
-        var k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/jpeg', 0.72);
-      };
+      img.onload = function () { (img.decode ? img.decode().catch(function () {}) : Promise.resolve()).then(function () { var c = drawTo(img, img.naturalWidth || img.width, img.naturalHeight || img.height); URL.revokeObjectURL(url); res(c); }); };
       img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('img')); };
       img.src = url;
     });
+  }
+  function viaBitmap(file) {
+    if (typeof createImageBitmap !== 'function') return Promise.reject(new Error('no bitmap'));
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).then(function (bm) { var c = drawTo(bm, bm.width, bm.height); if (bm.close) bm.close(); return c; });
+  }
+  function compress(file) {
+    var ok = function (c) { if (isBlack(c)) throw new Error('black'); return toJpeg(c); };
+    return viaBitmap(file).then(ok)
+      .catch(function () { return viaImg(file).then(ok); })
+      .catch(function () { if (file && file.size && file.size < 15e6) return file; throw new Error('Не вдалося прочитати фото'); });
   }
   function blobToData(b) { return new Promise(function (res) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.readAsDataURL(b); }); }
   function dataToBlob(d) { var p = d.split(','), bin = atob(p[1]), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
