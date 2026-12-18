@@ -468,3 +468,4 @@ body.simple .screen:not(.showall) .card.visit .kvs .kv:nth-child(n+4){display:no
 
 .tag .tico,.chip .tico{flex-shrink:0;margin-right:6px;vertical-align:middle}
 .tag{display:inline-flex;align-items:center}
+.tilebar[hidden]{display:none!important}
