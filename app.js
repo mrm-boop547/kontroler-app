@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.14';
+  var VERSION = '0.29.15';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2492,9 +2492,10 @@
       searchBar() + '<div id="apanel" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start' + (AQ ? ';display:none' : '') + '">' +
       '<div class="between" style="width:100%;gap:8px">' + villageSelect('vsel').replace('class="vsel"', 'class="vsel mrow-l"') + (S.meta.simple ? '' : mapSeg('map')) + '</div>' +
       (S.meta.simple ? '<button class="btn here-btn" data-act="here">' + icon('pin', 22) + 'Я біля будинку</button>' : '') + satLine() +
-      '<div class="pill tilebar" style="padding:0 6px;gap:0;max-width:100%;overflow-x:auto">' + ST_ORDER.map(function (s) {
+      /* лічильники й фільтри — сховані, відкриваються кнопкою праворуч (більше місця під карту); активний фільтр видно і так */
+      '<div class="pill tilebar"' + (S.tbOpen || S.filter ? '' : ' hidden') + ' style="padding:4px 6px;gap:0;max-width:100%;flex-wrap:wrap;height:auto;row-gap:2px">' + ST_ORDER.map(function (s) {
         return '<button class="tb-item' + (S.filter === s ? ' on' : '') + (S.filter && S.filter !== s ? ' off' : '') + '" data-act="filter" data-st="' + s + '" aria-label="' + ST[s].label + '">' + dotHtml(s) + '<b>' + c[s] + '</b></button>';
-      }).join('') + (function () { var nj = villagePoints().filter(isJur).length; return nj ? '<button class="tb-item' + (S.filter === 'jur' ? ' on' : '') + (S.filter && S.filter !== 'jur' ? ' off' : '') + '" data-act="filter" data-st="jur" aria-label="Юридичні"><span class="dot" style="background:#7C3AED"></span><b>' + nj + '</b></button>' : ''; })() + '<span class="tb-sep"></span>' + doneChip() + '<span class="tb-sep"></span>' + trailChip() + '</div>' +
+      }).join('') + (function () { var nj = villagePoints().filter(isJur).length; return nj ? '<button class="tb-item' + (S.filter === 'jur' ? ' on' : '') + (S.filter && S.filter !== 'jur' ? ' off' : '') + '" data-act="filter" data-st="jur" aria-label="Юридичні"><span class="dot" style="background:#7C3AED"></span><b>' + nj + '</b></button>' : ''; })() + '<span class="tb-sep"></span>' + doneChip() + '<span class="tb-sep"></span>' + trailChip() + '<span class="tb-sep"></span><button class="tb-item" data-act="routeCfg" aria-label="Налаштування маршруту">' + icon('gear', 16) + '<b style="font-size:14px">Маршрут</b></button></div>' +
       '</div></div>' +
       fabsHtml(true) +
       '<div id="sheet"></div>' + tabs('map');
@@ -2632,7 +2633,7 @@
   }
   function fabsHtml(route) {
     var lay = S.meta.layer || 'scheme';
-    return '<div class="fabs" id="fabs">' + syncBadge() + (route ? '<button class="iconbtn" data-act="routeCfg" aria-label="Налаштування маршруту"' + (routeCfg().auto ? '' : ' style="color:#A1A1AA"') + '>' + icon('gear', 20) + '</button>' : '') +
+    return '<div class="fabs" id="fabs">' + syncBadge() + (route ? '<button class="iconbtn" data-act="tbToggle" aria-label="Лічильники, фільтри і маршрут" aria-expanded="' + (S.tbOpen ? 'true' : 'false') + '"' + (S.tbOpen || S.filter ? ' style="background:#111;color:#fff"' : routeCfg().auto ? '' : ' style="color:#A1A1AA"') + '>' + icon('gear', 20) + '</button>' : '') +
       '<button class="iconbtn" data-act="layer" data-l="' + (lay === 'sat' ? 'scheme' : 'sat') + '" aria-label="' + (lay === 'sat' ? 'Схема' : 'Супутник') + '"' + (lay === 'sat' ? ' style="background:#111;color:#fff"' : '') + '>' + icon('globe', 20) + '</button>' +
       '<button class="iconbtn" data-act="locate" aria-label="Моя позиція">' + icon('locate') + '</button></div>';
   }
@@ -4289,6 +4290,7 @@
       case 'shareReport': shareReport(); break;
       case 'pick': doPick(el); break;
       case 'routeCfg': routeCfgSheet(); break;
+      case 'tbToggle': S.tbOpen = !S.tbOpen; renderMap.fitNext = false; render(); break;
       case 'showOnMap': var sp = S.points.get(id); if (!sp) break;
         var goMap = function () { S.sel = id; S.filter = null; renderMap.fitNext = true; go('#map'); };
         if (sp.village && village() !== ALL && sp.village !== village()) setMeta('village', sp.village).then(function () { S.route = null; goMap(); }); else goMap();
