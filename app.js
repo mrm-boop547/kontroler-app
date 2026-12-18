@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.31.3';
+  var VERSION = '0.31.4';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3537,6 +3537,8 @@
           '<button class="iconbtn" data-pe="menu" aria-label="Ще дії" style="font-size:22px;font-weight:800;line-height:1">⋯</button></div>' +
         (E.menu ? '<div class="pe-menu"><button data-pe="bulk">' + icon('pin', 18) + 'Кілька точок навколо: змінити село або видалити</button><button data-pe="del" style="color:#B91C1C">' + icon('close', 18, 2.4) + 'Видалити точку (дубль)</button></div>' : '') +
         '<div class="seals-body">' +
+        '<div class="card" style="gap:10px"><div class="h2" style="font-size:16px">Адреса</div>' + '<div class="field"><label>Село</label><button type="button" class="input selbtn" data-pe="v"><span class="' + (E.v ? '' : 'mute') + '">' + esc(E.v || 'Без села') + '</span>' + icon('down', 18, 2.4) + '</button></div>' +
+          '<div class="grid2" style="grid-template-columns:2fr 1fr;gap:8px"><div class="field"><label for="pe-s">Вулиця</label><input id="pe-s" class="input" value="' + esc(keep.s) + '"></div><div class="field"><label for="pe-h">Будинок</label><input id="pe-h" class="input" inputmode="numeric" data-house="1" autocomplete="off" value="' + esc(keep.h) + '"></div></div>' +'</div>' +
         '<div class="card"><div class="h2" style="font-size:16px">Доступ до лічильника</div><div class="grid2" style="gap:8px">' + ST_ORDER.map(function (k) {
           return '<button class="opt' + (E.st === k ? ' on' : '') + '" data-pe="st" data-v="' + k + '" style="flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:46px;padding:0 12px">' + dotHtml(k) + '<b style="font-size:14px;white-space:nowrap">' + ST[k].label + '</b></button>';
         }).join('') + '</div></div>' +
@@ -3544,16 +3546,13 @@
           '<button class="opt' + (E.off ? ' on' : '') + '" data-pe="off" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><svg width="18" height="18" viewBox="0 0 33 33" aria-hidden="true" style="flex-shrink:0"><circle cx="16.5" cy="16.5" r="14.5" fill="#111" stroke="#fff" stroke-width="2.5"/><path d="M11.3 12.9A6.5 6.5 0 1 0 21.7 12.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M16.5 8v7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg><b style="font-size:15px">Лічильник відключено</b></span><span class="sw' + (E.off ? ' on' : '') + '"></span></button>' +
           /* аварійний будинок — такий самий перемикач, як юридичний і відключений */
           '<button class="opt' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="ruin" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span style="color:#DC2626;display:flex">' + icon('alert', 16, 2.6) + '</span><b style="font-size:15px">Аварійний будинок</b></span><span class="sw' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '"></span></button>' +
-          '<div class="small mute" style="padding-top:6px;border-top:1px solid #F1F1F3">Ще про лічильник</div>' + '<div class="tags">' + TAGS.filter(function (t) { return t[0] !== 'jur' && t[0] !== 'ruin'; }).map(function (t) { return '<button class="tag' + (E.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-pe="tag" data-v="' + t[0] + '">' + tagIco(t[0]) + t[1] + '</button>'; }).join('') + '</div>' +
+          '<div class="pe-sub"><div class="pe-subh">Ще про лічильник</div>' + '<div class="tags">' + TAGS.filter(function (t) { return t[0] !== 'jur' && t[0] !== 'ruin'; }).map(function (t) { return '<button class="tag' + (E.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-pe="tag" data-v="' + t[0] + '">' + tagIco(t[0]) + t[1] + '</button>'; }).join('') + '</div></div>' +
           '</div>' +
         '<div class="card"><div class="h2" style="font-size:16px">Як знайти</div><textarea id="pe-n" class="input" placeholder="Орієнтир: колір хвіртки, де лічильник, коли вдома">' + esc(keep.n) + '</textarea>' +
           '<div class="grid2" style="gap:8px"><label class="btn sec" for="pe-ph-m" style="height:50px">' + icon('camera', 18) + 'Лічильник</label><label class="btn sec" for="pe-ph-h" style="height:50px">' + icon('camera', 18) + 'Будинок</label></div>' +
           '<input id="pe-ph-m" type="file" accept="image/*" multiple hidden data-kind="Лічильник"><input id="pe-ph-h" type="file" accept="image/*" multiple hidden data-kind="Будинок">' +
           '<div id="pe-photos" class="photos"></div>' +
           '<button class="btn sec" data-pe="bind" style="height:48px">' + icon('pin', 18) + 'Пересунути точку на карті</button></div>' +
-        '<div class="card" style="gap:10px"><button class="pe-addr" data-pe="addr"><span class="col" style="gap:0;min-width:0;text-align:left"><span class="small mute">Адреса</span><b>' + esc([E.v || 'Без села', addr(p)].join(', ')) + '</b></span><span class="small" style="font-weight:700">' + (E.addr ? 'згорнути' : 'змінити') + '</span></button>' +
-          '<div class="col" style="gap:10px' + (E.addr ? '' : ';display:none') + '">' + '<div class="field"><label>Село</label><button type="button" class="input selbtn" data-pe="v"><span class="' + (E.v ? '' : 'mute') + '">' + esc(E.v || 'Без села') + '</span>' + icon('down', 18, 2.4) + '</button></div>' +
-          '<div class="grid2" style="grid-template-columns:2fr 1fr;gap:8px"><div class="field"><label for="pe-s">Вулиця</label><input id="pe-s" class="input" value="' + esc(keep.s) + '"></div><div class="field"><label for="pe-h">Будинок</label><input id="pe-h" class="input" inputmode="numeric" data-house="1" autocomplete="off" value="' + esc(keep.h) + '"></div></div>' +'</div></div>' +
         '</div><div class="seals-foot"><button class="btn" data-pe="save" style="height:58px">Зберегти</button></div>';
     };
     ov.addEventListener('click', function (e) {
