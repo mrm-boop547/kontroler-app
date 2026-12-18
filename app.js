@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.16';
+  var VERSION = '0.30.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -656,7 +656,7 @@
     var full = location.hash || '#home', st = S.nav = S.nav || [];
     if (st[st.length - 1] !== full) { if (st[st.length - 2] === full) st.pop(); else { st.push(full); if (st.length > 30) st.shift(); } }
     var h = full.slice(1).split('/');
-    document.body.classList.remove('fopen'); document.body.classList.toggle('simple', !!S.meta.simple);
+    document.body.classList.remove('fopen'); document.body.classList.toggle('simple', !!S.meta.simple); document.body.classList.toggle('maponly', mapOnly());
     var name = h[0] || 'home', arg = h[1] ? decodeURIComponent(h[1]) : null;
     if (S.bulk && name !== 'map') { S.bulk = null; bulkDraw(); }
     /* аналітика щоразу відкривається на «Сьогодні»; вибраний період тримається, лише поки ви на цьому екрані */
@@ -669,6 +669,8 @@
     if (!S.points.size && name !== 'settings') return renderEmpty();
     /* без входу контролера працювати не можна: кожен візит і кожна точка записуються на когось */
     if (!me().login && name !== 'settings') return renderLogin();
+    /* «Лише карта»: маршрут не потрібен — вкладка «Карта» завжди показує всі точки з фільтрами (простий режим лишає свій екран) */
+    if (name === 'map' && mapOnly() && !S.meta.simple) name = 'all';
     var f = { home: renderHome, map: renderMap, all: renderAll, card: renderRead, visit: function (id) { location.replace('#card/' + id); }, read: renderRead, village: renderVillage, brigade: renderBrigade, bind: renderBind, villages: renderVillages,
       list: function () { S.focusSearch = true; location.replace('#all'); }, profile: renderProfile, queue: renderQueue, settings: renderSettings, me: renderMe, login: renderLogin, plan: renderPlan, sectors: renderSectors, report: renderReport }[name] || renderHome;
     f(arg);
@@ -1646,15 +1648,18 @@
     app.innerHTML = '<div class="screen simple-home">' +
       '<div class="col" style="gap:2px;padding:6px 4px 0"><span class="sh-mute">Добрий день,</span><span class="sh-name">' + esc(nm) + '</span></div>' +
       '<div class="card" style="gap:8px"><span class="sh-mute">Ви працюєте в селі</span>' + villageSelect() +
-        (village() !== ALL && active.length ? '<span class="sh-prog">Пройдено ' + fmt(done) + ' з ' + fmt(active.length) + '</span><div class="sh-bar"><i style="width:' + pc + '%"></i></div>' : '') + '</div>' +
-      '<a class="sh-big dark" href="#map">' + icon('nav', 30, 2.4) + '<span><b>Почати обхід</b><small>карта веде від адреси до адреси</small></span></a>' +
+        (mapOnly() ? (function () { var vt = (S.meta.vTotals || {})[village()], td = ps.filter(function (p) { return String(p.created || '').slice(0, 10) === dayKey(); }).length;
+          return '<span class="sh-prog">Нанесено ' + fmt(ps.length) + (vt ? ' з ' + fmt(vt) : '') + ' точок' + (td ? ' · сьогодні +' + td : '') + '</span>' + (vt ? '<div class="sh-bar"><i style="width:' + pct(ps.length, vt) + '%"></i></div>' : ''); })()
+          : village() !== ALL && active.length ? '<span class="sh-prog">Пройдено ' + fmt(done) + ' з ' + fmt(active.length) + '</span><div class="sh-bar"><i style="width:' + pc + '%"></i></div>' : '') + '</div>' +
+      (mapOnly() ? '<a class="sh-big dark" href="#map">' + icon('map', 30, 2.4) + '<span><b>Відкрити карту</b><small>усі точки села, додати нову тапом</small></span></a>'
+        : '<a class="sh-big dark" href="#map">' + icon('nav', 30, 2.4) + '<span><b>Почати обхід</b><small>карта веде від адреси до адреси</small></span></a>') +
       '<button class="sh-big" data-act="here">' + icon('pin', 30, 2.4) + '<span><b>Я біля будинку</b><small>відкрити адресу або додати нову</small></span></button>' +
       '<button class="sh-big" data-act="ghSync">' + icon('sync', 30, 2.4) + '<span><b>Надіслати дані</b><small' + (last && Date.now() - last < 864e5 ? ' class="okc">надіслано ' + dt(last) + ' о ' + new Date(last).toTimeString().slice(0, 5) : '>ще не надсилали сьогодні') + '</small></span></button>' +
       '</div>' + tabs('home');
     bindVillageSelect();
   }
   function renderHome() {
-    if (S.meta.simple) return renderHomeSimple();
+    if (S.meta.simple || mapOnly()) return renderHomeSimple();
     var ps = villagePoints(), c = counts(ps);
     var active = ps.filter(function (p) { return p.status !== 'n'; });
     var read = active.filter(readThisCycle).length;
@@ -3022,10 +3027,10 @@
       return '<button class="chip fchip' + (on ? ' on' : '') + '" data-act="allF" data-g="' + grp + '" data-v="' + v + '">' + (dot ? dotHtml(v) : '') + label + ' <span style="opacity:.6">' + fmt(n) + '</span></button>';
     };
     var open = S.meta.allMin === false;
-    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l" data-act="toggleAll">' + icon('grid', 16) + 'Фільтри' + (allActive(F) ? ' (' + allActive(F) + ')' : '') + '<span class="mute" style="font-weight:600;margin-left:4px">· ' + fmt(shown.length) + '</span><span style="display:flex' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 16, 2.6) + '</span></button>' + mapSeg('all') + '</div>' + (!open ? ''
+    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l fbtn" data-act="toggleAll" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('grid', 18) + '<span class="fbtn-t">Фільтри</span>' + (allActive(F) ? '<span class="fbadge">' + allActive(F) + '</span>' : '') + '<span class="fbtn-n">' + fmt(shown.length) + ' т.</span><span style="display:flex;flex-shrink:0' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 18, 2.6) + '</span></button>' + (mapOnly() ? '' : mapSeg('all')) + '</div>' + (!open ? ''
       : '<div class="card" style="padding:12px;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.06)">' +
         '<div class="small mute">Доступ</div><div class="tags">' + ST_ORDER.map(function (s) { return chip('st', s, ST[s].short, cs[s], true); }).join('') + chip('st', 'jur', 'Юридичні', cs.jur, true) + '</div>' +
-        '<div class="small mute">Норма ' + NORM() + ' днів</div><div class="tags">' + CY().map(function (c) { return chip('cy', c[0], c[1], cc[c[0]]); }).join('') + '</div>' +
+        (mapOnly() ? '' : '<div class="small mute">Норма ' + NORM() + ' днів</div><div class="tags">' + CY().map(function (c) { return chip('cy', c[0], c[1], cc[c[0]]); }).join('') + '</div>') +
         '<div class="small mute">Контролер: внесені або відвідані ним точки</div><div class="tags"><button class="chip fchip' + (!F.who && !F.mine ? ' on' : '') + '" data-act="allWho" data-v="">Усі</button>' + authors().map(function (id) {
           var on = (F.who || (F.mine ? me().id : '')) === id;
           return '<button class="chip fchip' + (on ? ' on' : '') + '" data-act="allWho" data-v="' + esc(id) + '">' + icon('user', 14, 2.4) + esc(whoName(id)) + '</button>'; }).join('') + '</div>' +
@@ -3808,6 +3813,21 @@
   }
 
   /* ---------- Села ---------- */
+  /* «Лише карта»: застосунок не підключений до бази обленерго, тож показники, пломби, норма 180 днів ховаються.
+     Нічого не видаляється — вимикається перемикачем у «Налаштуваннях» */
+  function mapOnly() { return S.meta.mapOnly !== false; }
+  function mapOnlyTop() {
+    var all = Array.from(S.points.values()), c = counts(all), cov = coverage(), P = pct(cov.placed, cov.total);
+    var today = dayKey(Date.now()), td = all.filter(function (p) { return String(p.created || '').slice(0, 10) === today; }).length;
+    var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? '#fff;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
+    return '<div class="card" style="gap:14px"><div class="col" style="gap:2px"><span class="small mute" style="font-size:14px">Нанесено на карту</span>' +
+      '<div class="between" style="align-items:flex-end"><b style="font-size:34px;line-height:1.05">' + fmt(cov.placed) + ' <span class="mute" style="font-size:17px;font-weight:600">з ' + fmt(cov.total) + '</span></b><b style="font-size:30px">' + P + '%</b></div></div>' +
+      '<div class="bar" style="height:12px"><span style="flex:' + cov.placed + ' 1 0;background:#111"></span><span style="flex:' + Math.max(0, cov.total - cov.placed) + ' 1 0;background:#ECECEF"></span></div>' +
+      (td ? '<span class="small" style="font-weight:700;color:#15803D">Сьогодні +' + fmt(td) + '</span>' : '') +
+      '<div class="bar" style="height:12px">' + ST_ORDER.map(seg).join('') + '</div>' +
+      '<div class="grid2" style="gap:10px 14px">' + ST_ORDER.map(function (s2) { return '<div class="col" style="gap:0"><span class="row" style="gap:6px;font-size:15px">' + dotHtml(s2) + ST[s2].label + '</span><b style="font-size:22px">' + fmt(c[s2]) + ' <span class="mute" style="font-size:15px">' + pct(c[s2], all.length) + '%</span></b></div>'; }).join('') + '</div>' +
+      '<a class="btn" href="#report">' + icon('chart', 18) + 'Хто скільки вніс</a></div>';
+  }
   function renderVillages() {
     var vs = villages(), allActive = 0, allRead = 0, vt = S.meta.vTotals || {};
     if (S.vEdit) return renderVillageTotals(vs, vt);
@@ -3832,20 +3852,21 @@
       if (pl.length && !inP && !rows.restHead) { rows.restHead = 1; head = '<div class="vgrp">Інші села</div>'; }
       return head + '<a class="vrow" href="#village/' + encodeURIComponent(v.name) + '">' +
         '<span class="col" style="flex:1;min-width:0;gap:4px"><span class="row" style="gap:6px;min-width:0"><b class="vname">' + esc(v.name) + '</b>' + '<span class="small mute" style="margin-left:auto;white-space:nowrap">' + fmt(v.n) + ' т.</span></span>' +
-        '<span class="bar vbar">' + ST_ORDER.map(seg).join('') + '</span></span>' +
-        '<b class="vpct">' + R0 + '%</b>' + icon('right', 16, 2.4) + '</a>';
+        '<span class="bar vbar"' + (mapOnly() ? ' style="height:12px"' : '') + '>' + ST_ORDER.map(seg).join('') + '</span>' +
+        (mapOnly() ? '<span class="vleg">' + ST_ORDER.filter(function (s) { return c[s]; }).map(function (s) { return '<span class="vli">' + dotHtml(s) + '<b>' + c[s] + '</b><i>' + pct(c[s], ps.length) + '%</i></span>'; }).join('') + '</span>' : '') + '</span>' +
+        (mapOnly() ? (vt[v.name] ? '<b class="vpct" title="нанесено з абонентів села">' + pct(v.n, vt[v.name]) + '%</b>' : '<span class="vpct"></span>') : '<b class="vpct">' + R0 + '%</b>') + icon('right', 16, 2.4) + '</a>';
     });
     var q = queuePoints().length;
     var needBackup = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     app.innerHTML = '<div class="screen"><div class="col" style="gap:2px;padding:6px 4px 0"><div class="small mute" style="font-size:13px">Здолбунівська дільниця</div><h1 class="h1">Огляд</h1></div>' +
-      /* 1. зведення дільниці: зчитано за норму + план місяця */
-      districtCard() +
+      /* 1. зведення дільниці: зчитано за норму + план місяця (у «Лише карта» — нанесення на карту) */
+      (mapOnly() ? mapOnlyTop() : districtCard()) +
       /* 2. звіт і бригада поруч; бригада — світло-червона, як на головній */
       brigadeCard() +
 
       /* наповнення карти — перед списком сіл, темний згорнутий рядок */
-      (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })() +
-      '<div class="small mute" style="padding:8px 4px 0;font-size:13px">Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів</div>' +
+      (mapOnly() ? '' : (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })()) +
+      '<div class="small mute" style="padding:8px 4px 0;font-size:13px">' + (mapOnly() ? 'Села · кольори — доступ, % праворуч — нанесено з абонентів села' : 'Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів') + '</div>' +
       '<div class="card vlist">' + rows.join('') + '</div>' +
       '<button class="btn sec" data-act="newVillage">' + icon('plus', 18) + 'Додати нове село</button></div>' + tabs('villages');
   }
@@ -4130,7 +4151,7 @@
     var oldBk = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     var bkSide = '<span class="small" style="' + (oldBk ? 'color:#B45309;font-weight:700' : 'color:#71717A') + '">' + (S.meta.lastBackup ? 'копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>';
     return syncCard + prep +
-      foldBlock('set', '<span class="row" style="gap:10px">' + icon('gear', 20) + 'Налаштування</span>', '', normHtml() + phone) +
+      foldBlock('set', '<span class="row" style="gap:10px">' + icon('gear', 20) + 'Налаштування</span>', '', '<button class="card simple-sw" data-act="mapOnly" role="switch" aria-checked="' + (mapOnly() ? 'true' : 'false') + '" style="background:#F6F6F7"><div class="col" style="gap:4px;flex-grow:1;min-width:0;text-align:left"><b style="font-size:16px">Лише карта</b><span class="small mute">Сховати показники, пломби, маршрут і норму 180 днів. Вимкніть, коли застосунок підключать до бази обленерго.</span></div><span class="sw' + (mapOnly() ? ' on' : '') + '"></span></button>' + (mapOnly() ? '' : normHtml()) + phone) +
       foldBlock('data', '<span class="row" style="gap:10px">' + icon('db', 20) + 'Дані та копія</span>', bkSide, '<div class="prep">' + backup + tables + '</div>' +
         '<button class="btn" data-act="chkUpd"><span style="color:#22C55E;display:inline-flex">' + icon('sync', 18, 2.6) + '</span>Перевірити оновлення · v' + VERSION + '</button>' +
         '<div class="small mute">Версія ' + VERSION + ' · пристрій ' + esc(dev()) + ' · карта © OpenStreetMap, супутник © Esri</div>');
@@ -4232,6 +4253,7 @@
       case 'installHide': setMeta('installHide', true).then(render); break;
       case 'keepAwake': setMeta('keepAwake', S.meta.keepAwake === false).then(function () { syncWake(); var y = window.scrollY; render(); window.scrollTo(0, y); }); break;
       case 'here': hereAct(); break;
+      case 'mapOnly': setMeta('mapOnly', !mapOnly()).then(function () { toast(mapOnly() ? 'Режим «Лише карта»' : 'Повний режим з показниками'); var y = window.scrollY; render(); window.scrollTo(0, y); }); break;
       case 'satHide': S.satHide = true; render(); break;
       case 'showAll': (function () { var sc = document.querySelector('#app .screen'); if (sc) { sc.classList.toggle('showall'); el.textContent = sc.classList.contains('showall') ? 'Сховати зайві поля' : 'Усі поля, як у старому застосунку'; } })(); break;
       case 'simpleMode': (function () { var on = !S.meta.simple; setMeta('simple', on).then(function () { if (on && (S.meta.layer || 'scheme') !== 'sat') { if (map) setLayer('sat'); else setMeta('layer', 'sat'); } toast(on ? 'Простий режим увімкнено' : 'Звичайний режим'); render(); }); })(); break;
