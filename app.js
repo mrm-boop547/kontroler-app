@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.31.1';
+  var VERSION = '0.31.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3852,14 +3852,16 @@
   function mapOnlyTop() {
     var all = Array.from(S.points.values()), c = counts(all), cov = coverage(), P = pct(cov.placed, cov.total);
     var today = dayKey(Date.now()), td = all.filter(function (p) { return String(p.created || '').slice(0, 10) === today; }).length;
-    var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? '#fff;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
-    return '<div class="card" style="gap:14px"><div class="col" style="gap:2px"><span class="small mute" style="font-size:14px">Нанесено на карту</span>' +
-      '<div class="between" style="align-items:flex-end"><b style="font-size:34px;line-height:1.05">' + fmt(cov.placed) + ' <span class="mute" style="font-size:17px;font-weight:600">з ' + fmt(cov.total) + '</span></b><b style="font-size:30px">' + P + '%</b></div></div>' +
-      '<div class="bar" style="height:12px"><span style="flex:' + cov.placed + ' 1 0;background:#111"></span><span style="flex:' + Math.max(0, cov.total - cov.placed) + ' 1 0;background:#ECECEF"></span></div>' +
-      (td ? '<span class="small" style="font-weight:700;color:#15803D">Сьогодні +' + fmt(td) + '</span>' : '') +
-      '<div class="small mute" style="font-size:14px;padding-top:4px;border-top:1px solid #F1F1F3">Доступ на нанесених точках</div>' +
-      '<div class="grid2" style="gap:10px 14px">' + ST_ORDER.map(function (s2) { return '<div class="col" style="gap:0"><span class="row" style="gap:6px;font-size:15px">' + dotHtml(s2) + ST[s2].label + '</span><b style="font-size:22px">' + fmt(c[s2]) + ' <span class="mute" style="font-size:15px">' + pct(c[s2], all.length) + '%</span></b></div>'; }).join('') + '</div>' +
-      '<a class="btn whobtn" href="#report">' + icon('chart', 20) + 'Хто скільки вніс' + icon('right', 16, 2.6) + '</a></div>';
+    var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? 'transparent;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
+    /* чорна картка — головне на екрані: прогрес карти великим, доступ — компактно смугою і легендою */
+    return '<div class="card big dark ovhero" style="gap:14px"><div class="col" style="gap:2px"><span style="font-size:14px;color:#A1A1AA">Нанесено на карту</span>' +
+      '<div class="between" style="align-items:flex-end"><b style="font-size:36px;line-height:1.05">' + fmt(cov.placed) + ' <span style="font-size:17px;font-weight:600;color:#A1A1AA">з ' + fmt(cov.total) + '</span></b><b style="font-size:32px">' + P + '%</b></div></div>' +
+      '<div class="bar" style="height:10px;background:#2A2A2E"><span style="flex:' + cov.placed + ' 1 0;background:#fff"></span><span style="flex:' + Math.max(0, cov.total - cov.placed) + ' 1 0;background:#2A2A2E"></span></div>' +
+      (td ? '<span style="font-size:15px;font-weight:700;color:#4ADE80">Сьогодні +' + fmt(td) + '</span>' : '') +
+      '<div class="col" style="gap:10px;padding-top:12px;border-top:1px solid #2A2A2E"><span style="font-size:13px;color:#A1A1AA">Доступ на нанесених точках</span>' +
+        '<div class="bar" style="height:10px;gap:3px;background:transparent">' + ST_ORDER.map(seg).join('') + '</div>' +
+        '<div class="ovleg">' + ST_ORDER.map(function (s2) { return '<span>' + dotHtml(s2) + '<b>' + fmt(c[s2]) + '</b><i>' + pct(c[s2], all.length) + '% · ' + ST[s2].label.toLowerCase() + '</i></span>'; }).join('') + '</div></div>' +
+      '<a class="btn ovbtn" href="#report">' + icon('chart', 20) + 'Хто скільки вніс' + icon('right', 16, 2.6) + '</a></div>';
   }
   function renderVillages() {
     var vs = villages(), allActive = 0, allRead = 0, vt = S.meta.vTotals || {};
