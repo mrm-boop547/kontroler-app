@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.11';
+  var VERSION = '0.29.12';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -1307,27 +1307,56 @@
   function satUrl(z, x, y) { return 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + z + '/' + y + '/' + x; }
   /* межі села з OpenStreetMap (адміністративні або забудови) — щоб довге село вздовж дороги
      потрапляло в офлайн-супутник повністю, а не лише навколо внесених точок */
+  /* межі села: 1) Nominatim (полігон населеного пункту), 2) Overpass — області, в яких лежить центр села, з тією ж назвою.
+     Центр — медіана точок, щоб кілька помилково віднесених точок не зсували його в сусіднє село */
+  function fetchJ(u, ms) {
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { ctl && ctl.abort(); }, ms || 15000);
+    return fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); return r.ok ? r.json() : null; }).catch(function () { clearTimeout(t); return null; });
+  }
+  function rnd5(c) { return [Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5]; }
+  function joinWays(ws) {
+    ws = ws.filter(function (w) { return w.length > 1; }).map(function (w) { return w.slice(); }); var rings = [];
+    var eq = function (p, q) { return Math.abs(p[0] - q[0]) < 1e-7 && Math.abs(p[1] - q[1]) < 1e-7; };
+    while (ws.length) {
+      var r = ws.shift(), grown = true;
+      while (!eq(r[0], r[r.length - 1]) && grown) { grown = false;
+        for (var i = 0; i < ws.length; i++) { var w = ws[i], e = r[r.length - 1];
+          if (eq(w[0], e)) { r = r.concat(w.slice(1)); } else if (eq(w[w.length - 1], e)) { r = r.concat(w.slice().reverse().slice(1)); } else continue;
+          ws.splice(i, 1); grown = true; break; } }
+      if (r.length > 3) rings.push(r.map(rnd5));
+    }
+    return rings;
+  }
   function satGeo(v) {
     var ps = villagePoints(v); if (!ps.length || !navigator.onLine) return Promise.resolve(null);
-    var la = 0, lo = 0; ps.forEach(function (p) { la += p.lat; lo += p.lon; }); la /= ps.length; lo /= ps.length;
+    var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[Math.floor(a.length / 2)]; };
+    var la = med(ps.map(function (p) { return p.lat; })), lo = med(ps.map(function (p) { return p.lon; }));
+    var name = String(v).replace(/\s*\(.*\)\s*$/, '').trim(), nl = name.toLowerCase();
+    var save = function (rings, src) { if (!rings || !rings.length) return null; var m = Object.assign({}, S.meta.satGeo || {}); m[v] = { rings: rings, ts: Date.now(), src: src }; return setMeta('satGeo', m).then(function () { return m[v]; }); };
     var u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&polygon_threshold=0.00003&limit=8&countrycodes=ua&accept-language=uk&bounded=1&viewbox=' +
-      (lo - 0.15) + ',' + (la + 0.1) + ',' + (lo + 0.15) + ',' + (la - 0.1) + '&q=' + encodeURIComponent(String(v).replace(/\s*\(.*\)\s*$/, ''));
-    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { ctl && ctl.abort(); }, 12000);
-    return fetch(u, ctl ? { signal: ctl.signal } : {}).then(function (r) { return r.ok ? r.json() : []; }).then(function (js) {
-      clearTimeout(t);
+      (lo - 0.15) + ',' + (la + 0.1) + ',' + (lo + 0.15) + ',' + (la - 0.1) + '&q=' + encodeURIComponent(name);
+    return fetchJ(u).then(function (js) {
       var best = null, bd = 1e9;
       (js || []).forEach(function (j) {
         var g = j.geojson; if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon')) return;
         if (!/^(boundary|place|landuse)$/.test(j.category || j.class || '')) return;
         var d = Math.abs(+j.lat - la) + Math.abs(+j.lon - lo); if (d < bd) { bd = d; best = g; }
       });
-      if (!best || bd > 0.08) return null;
-      var polys = best.type === 'Polygon' ? [best.coordinates] : best.coordinates, rings = [];
-      polys.forEach(function (pl) { if (pl[0] && pl[0].length > 3) rings.push(pl[0].map(function (c) { return [Math.round(c[0] * 1e5) / 1e5, Math.round(c[1] * 1e5) / 1e5]; })); });
-      if (!rings.length) return null;
-      var m = Object.assign({}, S.meta.satGeo || {}); m[v] = { rings: rings, ts: Date.now() };
-      return setMeta('satGeo', m).then(function () { return m[v]; });
-    }).catch(function () { clearTimeout(t); return null; });
+      if (best && bd <= 0.08) { var polys = best.type === 'Polygon' ? [best.coordinates] : best.coordinates, rings = [];
+        polys.forEach(function (pl) { if (pl[0] && pl[0].length > 3) rings.push(pl[0].map(rnd5)); }); if (rings.length) return save(rings, 'nominatim'); }
+      /* запасний шлях: Overpass is_in — межа (admin/place) з назвою села, що містить центр точок */
+      var q = '[out:json][timeout:25];is_in(' + la + ',' + lo + ')->.a;(rel(pivot.a)[name];way(pivot.a)[name];);out geom;';
+      return fetchJ('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q), 30000).then(function (o) {
+        var els = (o && o.elements || []).filter(function (e) { var n = ((e.tags || {})['name:uk'] || (e.tags || {}).name || '').toLowerCase(); return n === nl || n.indexOf(nl) === 0 && /^[\s\-–(]/.test(n.slice(nl.length) || ' '); });
+        /* найменша за площею (село, а не громада чи район) */
+        var cand = els.map(function (e) {
+          var ws = e.type === 'way' ? [(e.geometry || []).map(function (g) { return [g.lon, g.lat]; })] : (e.members || []).filter(function (m) { return m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry; }).map(function (m) { return m.geometry.map(function (g) { return [g.lon, g.lat]; }); });
+          var rings = joinWays(ws), area = 0; rings.forEach(function (r) { var a2 = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a2 += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); area += Math.abs(a2); });
+          return { rings: rings, area: area, adm: (e.tags || {}).admin_level };
+        }).filter(function (c) { return c.rings.length; }).sort(function (x, y) { return x.area - y.area; });
+        return cand.length ? save(cand[0].rings, 'overpass') : null;
+      });
+    });
   }
   /* які тайли зберегти: з межами села — все село + запас довкола; без меж — навколо точок.
      z13–14 — прямокутник, z15–16 — +1 км, z17 — +500 м, z18 — село +300 м (від точок +200 м).
@@ -2355,7 +2384,7 @@
     var fs = g && g.rings ? g.rings.map(function (r) { return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.concat([r[0]]) } }; }) : [];
     map.getSource('vbound').setData({ type: 'FeatureCollection', features: fs });
     /* межі ще немає на телефоні — один раз за сеанс пробуємо завантажити (потрібен інтернет) */
-    if (!g && v && v !== ALL && !vbTried[v] && navigator.onLine) { vbTried[v] = 1; satGeo(v).then(function (r) { if (r && village() === v) drawBound(); }); }
+    if (!g && v && v !== ALL && !vbTried[v] && navigator.onLine) { vbTried[v] = 1; satGeo(v).then(function (r) { if (r && village() === v) drawBound(); else if (!r && village() === v) toast('Межі села «' + v + '» на карті OpenStreetMap не знайдено'); }); }
   }
   function updateMap() {
     if (!map || !mapReady || !map.getSource('pts')) return;
