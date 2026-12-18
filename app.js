@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.12';
+  var VERSION = '0.29.13';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -139,6 +139,7 @@
     size = size || 20; sw = sw || 2.2;
     var P = {
       back: '<path d="M15 18l-6-6 6-6"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      db: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
       down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 18l6-6-6-6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', go: '<path d="M7 17L17 7M9 7h8v8"/>',
       check: '<path d="M5 12l5 5 9-10"/>', nav: '<path d="M3 11l18-8-8 18-2-8-8-2z"/>',
@@ -790,7 +791,6 @@
         '<div class="grid3"><div class="col"><b style="font-size:24px">' + fmt(visM.length) + '</b><span class="small mute">адрес пройдено</span></div><div class="col"><b style="font-size:24px">' + fmt(readM) + '</b><span class="small mute">зчитано</span></div><div class="col"><b style="font-size:24px">' + fmt(addedM) + '</b><span class="small mute">нових точок</span></div></div>' + (boundM ? '<div class="small mute">Прив\'язано за місяць: ' + fmt(boundM) + '</div>' : '') +
         '<div class="small mute" style="line-height:1.5">За весь час: ' + fmt(vis.length) + ' адрес · ' + fmt(vis.filter(function (v) { return v.result === 'note'; }).length) + ' записок · внесено ' + fmt(added) + ' точок · прив\'язано ' + fmt(bound) + '</div>' +
         '<button class="btn sec" data-act="myPoints" style="height:46px">' + icon('pin', 18) + 'Мої точки на карті</button></div>' +
-      routeCardHtml() +
       settingsBody(true) +
 
       '</div>' + tabs('me');
@@ -1298,7 +1298,7 @@
       (err ? '<div class="small" style="color:#B91C1C">' + esc(err) + '</div>' : '') +
       /* токен прострочений або відкликаний: заміна прямо тут, без відключення телефона */
       (err && /401/.test(err) ? '<input id="gh-tok2" class="input" type="password" placeholder="Новий токен github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Новий токен"><button class="btn" data-act="ghToken">Замінити токен</button>' : '') +
-      '<button class="btn" data-act="ghSync">' + icon('sync', 18) + 'Синхронізувати зараз</button>';
+      '<button class="btn" data-act="ghSync"><span style="color:#22C55E;display:inline-flex">' + icon('sync', 18, 2.6) + '</span>Синхронізувати зараз</button>';
   }
 
   /* ---------- супутник офлайн: знімки Esri навколо точок вибраного села, всі наближення до будинків ----------
@@ -2378,8 +2378,17 @@
     var a = meMarker.getElement().querySelector('.me-acc'); a.style.width = a.style.height = d + 'px';
   }
   var vbTried = {};
+  /* автозбереження для офлайну: обрали село з Wi-Fi — супутник села (і схема вулиць, якщо її ще немає) качаються у фоні */
+  var autoTried = {};
+  function onWifi() { var c = navigator.connection; if (!navigator.onLine) return false; if (c && c.saveData) return false; return !c || !c.type || c.type === 'wifi' || c.type === 'ethernet'; }
+  function autoOffline() {
+    var v = village(); if (!v || v === ALL || !onWifi()) return;
+    if (!S.meta.offline && !S.offBusy && !autoTried['_scheme']) { autoTried['_scheme'] = 1; downloadOffline(null); }
+    if (!(S.meta.satOff || {})[v] && !satBusy && !autoTried[v] && villagePoints(v).length) { autoTried[v] = 1; toast('Зберігаю супутник «' + v + '» для роботи без інтернету…'); satDownload(v); }
+  }
   function drawBound() {
     if (!map || !mapReady || !map.getSource('vbound')) return;
+    setTimeout(autoOffline, 1500);
     var v = village(), g = v && v !== ALL ? (S.meta.satGeo || {})[v] : null;
     var fs = g && g.rings ? g.rings.map(function (r) { return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.concat([r[0]]) } }; }) : [];
     map.getSource('vbound').setData({ type: 'FeatureCollection', features: fs });
@@ -4115,13 +4124,13 @@
         '<div class="small mute" style="line-height:1.5">На телефоні ' + fmt(S.points.size) + ' точок і ' + fmt(S.visits.length) + ' відміток. Вони зберігаються лише тут' + (persisted ? ', захист від автоочищення браузером увімкнено' : '') + '. Робіть копію хоча б раз на кілька днів.</div></div>';
     var phone = installCard(false) + '<div class="col" style="gap:8px"><button class="opt' + (S.meta.keepAwake !== false ? ' on' : '') + '" data-act="keepAwake" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="col" style="gap:2px;text-align:left"><b style="font-size:15px">Екран не гасне під час обходу</b><small>на карті і в картці абонента</small></span><span class="sw' + (S.meta.keepAwake !== false ? ' on' : '') + '"></span></button></div>';
     /* «Я»: щоденне розгорнуте (синхронізація, підготовка до виїзду), рідкісне — у згорнутих «Налаштування» і «Дані та копія» */
-    var prep = '<div class="card" style="gap:4px"><div class="col" style="gap:2px;padding-bottom:6px"><div class="h2">Підготовка до виїзду</div><span class="small mute">щоб карта працювала в селі без інтернету, краще через Wi-Fi</span></div>' + offline + '</div>';
+    var prep = '<div class="card" style="gap:4px"><div class="col" style="gap:2px;padding-bottom:6px"><div class="h2">Підготовка до виїзду</div><span class="small mute">Супутник села й схема вулиць зберігаються самі, коли ви обираєте село з Wi-Fi</span></div>' + offline + '</div>';
     var oldBk = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     var bkSide = '<span class="small" style="' + (oldBk ? 'color:#B45309;font-weight:700' : 'color:#71717A') + '">' + (S.meta.lastBackup ? 'копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>';
     return syncCard + prep +
-      foldBlock('set', 'Налаштування', '', (inMe ? '' : route) + normHtml() + phone) +
-      foldBlock('data', 'Дані та копія', bkSide, '<div class="prep">' + backup + tables + '</div>' +
-        '<button class="btn sec" data-act="chkUpd">' + icon('sync', 18) + 'Перевірити оновлення · v' + VERSION + '</button>' +
+      foldBlock('set', '<span class="row" style="gap:10px">' + icon('gear', 20) + 'Налаштування</span>', '', normHtml() + phone) +
+      foldBlock('data', '<span class="row" style="gap:10px">' + icon('db', 20) + 'Дані та копія</span>', bkSide, '<div class="prep">' + backup + tables + '</div>' +
+        '<button class="btn" data-act="chkUpd"><span style="color:#22C55E;display:inline-flex">' + icon('sync', 18, 2.6) + '</span>Перевірити оновлення · v' + VERSION + '</button>' +
         '<div class="small mute">Версія ' + VERSION + ' · пристрій ' + esc(dev()) + ' · карта © OpenStreetMap, супутник © Esri</div>');
   }
   function bindSettings() {
