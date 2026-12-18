@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.10';
+  var VERSION = '0.29.11';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2249,6 +2249,10 @@
       map.addSource('me', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addSource('lbl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     }
+    /* межа обраного села (OpenStreetMap): тонкий червоний штрих-пунктир з білою обводкою, під маршрутом і точками */
+    if (!map.getSource('vbound')) map.addSource('vbound', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'vbound-case', type: 'line', source: 'vbound', layout: { 'line-join': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 4.5, 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'vbound', type: 'line', source: 'vbound', layout: { 'line-join': 'round' }, paint: { 'line-color': '#DC2626', 'line-width': 2.2, 'line-dasharray': [5, 2, 1, 2] } });
     map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 7 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#111111', 'line-width': 3.5 } });
     map.addLayer({ id: 'pts', type: 'circle', source: 'pts', paint: {
@@ -2344,8 +2348,18 @@
     var d = Math.max(28, Math.min(400, 2 * (S.pos.acc || 10) / mpp));
     var a = meMarker.getElement().querySelector('.me-acc'); a.style.width = a.style.height = d + 'px';
   }
+  var vbTried = {};
+  function drawBound() {
+    if (!map || !mapReady || !map.getSource('vbound')) return;
+    var v = village(), g = v && v !== ALL ? (S.meta.satGeo || {})[v] : null;
+    var fs = g && g.rings ? g.rings.map(function (r) { return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.concat([r[0]]) } }; }) : [];
+    map.getSource('vbound').setData({ type: 'FeatureCollection', features: fs });
+    /* межі ще немає на телефоні — один раз за сеанс пробуємо завантажити (потрібен інтернет) */
+    if (!g && v && v !== ALL && !vbTried[v] && navigator.onLine) { vbTried[v] = 1; satGeo(v).then(function (r) { if (r && village() === v) drawBound(); }); }
+  }
   function updateMap() {
     if (!map || !mapReady || !map.getSource('pts')) return;
+    drawBound();
     if (mapMode === 'sectors') {
       (S.markers || []).forEach(function (mk) { mk.remove(); }); S.markers = [];
       var sf = [], asg = SP && SP.assign ? SP.assign : {};
