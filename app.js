@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.31.6';
+  var VERSION = '0.31.7';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3533,9 +3533,7 @@
     var ov = document.createElement('div'); ov.id = 'pe-ov'; ov.className = 'seals-ov';
     var draw = function () {
       var keep = ov.querySelector('#pe-s') ? { s: ov.querySelector('#pe-s').value, h: ov.querySelector('#pe-h').value, n: ov.querySelector('#pe-n').value } : { s: p.street || '', h: p.house || '', n: p.note || '' };
-      ov.innerHTML = '<div class="seals-head"><button class="iconbtn" data-pe="close" aria-label="Закрити">' + icon('close', 20, 2.4) + '</button><div class="col" style="flex:1;min-width:0"><div style="font-size:20px;font-weight:800">' + esc(addr(p)) + '</div><div class="small mute">' + esc(E.v || 'Без села') + '</div></div>' +
-          '<button class="iconbtn" data-pe="menu" aria-label="Ще дії" style="font-size:22px;font-weight:800;line-height:1">⋯</button></div>' +
-        (E.menu ? '<div class="pe-menu"><button data-pe="bulk">' + icon('pin', 18) + 'Кілька точок навколо: змінити село або видалити</button><button data-pe="del" style="color:#B91C1C">' + icon('close', 18, 2.4) + 'Видалити точку (дубль)</button></div>' : '') +
+      ov.innerHTML = '<div class="seals-head"><button class="iconbtn" data-pe="close" aria-label="Закрити">' + icon('close', 20, 2.4) + '</button><div class="col" style="flex:1;min-width:0"><div style="font-size:20px;font-weight:800">' + esc(addr(p)) + '</div><div class="small mute">' + esc(E.v || 'Без села') + '</div></div>' +'</div>' +
         '<div class="seals-body">' +
         '<div class="pe-lab">Адреса</div><div class="card" style="gap:10px">' + '<div class="field"><label>Село</label><button type="button" class="input selbtn" data-pe="v"><span class="' + (E.v ? '' : 'mute') + '">' + esc(E.v || 'Без села') + '</span>' + icon('down', 18, 2.4) + '</button></div>' +
           '<div class="grid2" style="grid-template-columns:2fr 1fr;gap:8px"><div class="field"><label for="pe-s">Вулиця</label><input id="pe-s" class="input" value="' + esc(keep.s) + '"></div><div class="field"><label for="pe-h">Будинок</label><input id="pe-h" class="input" inputmode="numeric" data-house="1" autocomplete="off" value="' + esc(keep.h) + '"></div></div>' +'</div>' +
@@ -3553,6 +3551,7 @@
           '<input id="pe-ph-m" type="file" accept="image/*" multiple hidden data-kind="Лічильник"><input id="pe-ph-h" type="file" accept="image/*" multiple hidden data-kind="Будинок">' +
           '<div id="pe-photos" class="photos"></div>' +
           '<button class="btn sec" data-pe="bind" style="height:48px">' + icon('pin', 18) + 'Пересунути точку на карті</button></div>' +
+        '<div class="pe-lab">Інше</div><div class="card pe-menu" style="margin:0;box-shadow:none;padding:0"><button data-pe="bulk">' + icon('pin', 18) + 'Кілька точок навколо: змінити село або видалити</button><button data-pe="del" style="color:#B91C1C">' + icon('close', 18, 2.4) + 'Видалити точку (дубль)</button></div>' +
         '</div><div class="seals-foot"><button class="btn" data-pe="save" style="height:58px">Зберегти</button></div>';
     };
     ov.addEventListener('click', function (e) {
