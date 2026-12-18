@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.32.1';
+  var VERSION = '0.32.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2860,18 +2860,23 @@
     var L = bulkList();
     if (!ui) { ui = document.createElement('div'); ui.id = 'bulkui'; ui.className = 'bulkui'; document.body.appendChild(ui);
       ui.addEventListener('click', function (e) { var t = e.target.closest('[data-bk]'); if (!t) return; var k = t.getAttribute('data-bk');
-        if (k === 'r') { S.bulk.r = +t.getAttribute('data-v'); bulkDraw(); }
+        if (k === 'r') { S.bulk.r = +t.getAttribute('data-v'); bulkDraw();
+          /* велике коло — віддаляємо карту, щоб його було видно цілком */
+          if (map) { var bb = bulkCircle().geometry.coordinates[0], lo = bb.map(function (q) { return q[0]; }), la = bb.map(function (q) { return q[1]; });
+            map.fitBounds([[Math.min.apply(null, lo), Math.min.apply(null, la)], [Math.max.apply(null, lo), Math.max.apply(null, la)]], { padding: { top: 140, bottom: Math.round(innerHeight * 0.45), left: 30, right: 30 }, maxZoom: 18.3, duration: 400 }); } }
         else if (k === 'only') { S.bulk.only = !S.bulk.only; bulkDraw(); }
         else if (k === 'x') { S.bulk = null; bulkDraw(); render(); }
         else if (k === 'go') bulkDel();
         else if (k === 'vil') bulkVillage(); }); }
     ui.innerHTML = '<div class="bigask-sh" style="gap:10px"><div class="between"><b style="font-size:20px">Точки в червоному колі</b><button class="iconbtn" data-bk="x" aria-label="Скасувати" style="box-shadow:none;background:#F1F1F3;width:40px;height:40px">' + icon('close', 18, 2.4) + '</button></div>' +
       '<div class="small mute">Торкніться карти, щоб пересунути коло. Розмір кола:</div>' +
-      '<div class="row" style="gap:6px;flex-wrap:wrap">' + [15, 25, 40, 60, 100].map(function (r) { return '<button class="chip' + (b.r === r ? ' on' : '') + '" data-bk="r" data-v="' + r + '" style="height:40px;padding:0 14px">' + r + ' м</button>'; }).join('') + '</div>' +
+      '<div class="bk-rs">' + [15, 40, 100, 250, 500, 1000, 2000, 3000, 5000].map(function (r) { return '<button class="chip' + (b.r === r ? ' on' : '') + '" data-bk="r" data-v="' + r + '">' + (r >= 1000 ? r / 1000 + ' км' : r + ' м') + '</button>'; }).join('') + '</div>' +
       (b.st ? '<button class="chip' + (b.only ? ' on' : '') + '" data-bk="only" style="height:40px;align-self:flex-start">' + (b.only ? '✓ ' : '') + 'Лише вулиця ' + esc(b.stName) + '</button>' : '') +
-      '<div class="small" style="max-height:72px;overflow:auto;line-height:1.4">' + (L.length ? L.slice(0, 40).map(function (p) { return esc(addr0(p)); }).join(' · ') + (L.length > 40 ? ' …' : '') : 'У колі немає точок') + '</div>' +
+      (L.length > 40 ? '<div class="small" style="line-height:1.4"><b>За селами:</b> ' + (function () { var c = {}; L.forEach(function (p) { var k = p.village || 'Без села'; c[k] = (c[k] || 0) + 1; }); return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; }).map(function (k) { return esc(k) + ' ' + c[k]; }).join(' · '); })() + '</div>' :
+      '<div class="small" style="max-height:72px;overflow:auto;line-height:1.4">' + (L.length ? L.slice(0, 40).map(function (p) { return esc(addr0(p)); }).join(' · ') + (L.length > 40 ? ' …' : '') : 'У колі немає точок') + '</div>') +
       '<div class="row" style="gap:8px"><button class="btn" data-bk="vil" style="height:60px;font-size:17px;flex:1"' + (L.length ? '' : ' disabled') + '>Змінити село (' + L.length + ')</button>' +
-      '<button class="btn" data-bk="go" style="height:60px;background:#B91C1C;font-size:17px;flex:1"' + (L.length ? '' : ' disabled') + '>Видалити (' + L.length + ')</button></div></div>';
+      (b.r > 100 ? '' : '<button class="btn" data-bk="go" style="height:60px;background:#B91C1C;font-size:17px;flex:1"' + (L.length ? '' : ' disabled') + '>Видалити (' + L.length + ')</button>') + '</div>' +
+      (b.r > 100 ? '<div class="small mute">Видалення доступне лише для кола до 100 м, щоб випадково не стерти пів села.</div>' : '') + '</div>';
   }
   /* перенести всі точки кола в інше село (наприклад, внесли в сусіднє село помилково) */
   function bulkVillage() {
