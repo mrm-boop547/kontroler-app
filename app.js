@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.30.2';
+  var VERSION = '0.30.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3823,9 +3823,9 @@
       '<div class="between" style="align-items:flex-end"><b style="font-size:34px;line-height:1.05">' + fmt(cov.placed) + ' <span class="mute" style="font-size:17px;font-weight:600">з ' + fmt(cov.total) + '</span></b><b style="font-size:30px">' + P + '%</b></div></div>' +
       '<div class="bar" style="height:12px"><span style="flex:' + cov.placed + ' 1 0;background:#111"></span><span style="flex:' + Math.max(0, cov.total - cov.placed) + ' 1 0;background:#ECECEF"></span></div>' +
       (td ? '<span class="small" style="font-weight:700;color:#15803D">Сьогодні +' + fmt(td) + '</span>' : '') +
-      '<div class="bar" style="height:12px">' + ST_ORDER.map(seg).join('') + '</div>' +
+      '<div class="small mute" style="font-size:14px;padding-top:4px;border-top:1px solid #F1F1F3">Доступ на нанесених точках</div>' +
       '<div class="grid2" style="gap:10px 14px">' + ST_ORDER.map(function (s2) { return '<div class="col" style="gap:0"><span class="row" style="gap:6px;font-size:15px">' + dotHtml(s2) + ST[s2].label + '</span><b style="font-size:22px">' + fmt(c[s2]) + ' <span class="mute" style="font-size:15px">' + pct(c[s2], all.length) + '%</span></b></div>'; }).join('') + '</div>' +
-      '<a class="btn" href="#report">' + icon('chart', 18) + 'Хто скільки вніс</a></div>';
+      '<a class="btn sec" href="#report" style="height:48px">' + icon('chart', 18) + 'Хто скільки вніс</a></div>';
   }
   function renderVillages() {
     var vs = villages(), allActive = 0, allRead = 0, vt = S.meta.vTotals || {};
@@ -3852,7 +3852,7 @@
       return head + '<a class="vrow" href="#village/' + encodeURIComponent(v.name) + '">' +
         '<span class="col" style="flex:1;min-width:0;gap:4px"><span class="row" style="gap:6px;min-width:0"><b class="vname">' + esc(v.name) + '</b>' + '<span class="small mute" style="margin-left:auto;white-space:nowrap">' + fmt(v.n) + ' т.</span></span>' +
         '<span class="bar vbar"' + (mapOnly() ? ' style="height:12px"' : '') + '>' + ST_ORDER.map(seg).join('') + '</span>' +
-        (mapOnly() ? '<span class="vleg">' + ST_ORDER.filter(function (s) { return c[s]; }).map(function (s) { return '<span class="vli">' + dotHtml(s) + '<b>' + c[s] + '</b><i>' + pct(c[s], ps.length) + '%</i></span>'; }).join('') + '</span>' : '') + '</span>' +
+        (mapOnly() ? '<span class="vleg">' + ST_ORDER.filter(function (s) { return c[s]; }).map(function (s) { return '<span class="vli">' + dotHtml(s) + '<b>' + pct(c[s], ps.length) + '%</b></span>'; }).join('') + '</span>' : '') + '</span>' +
         (mapOnly() ? (vt[v.name] ? '<b class="vpct" title="нанесено з абонентів села">' + pct(v.n, vt[v.name]) + '%</b>' : '<span class="vpct"></span>') : '<b class="vpct">' + R0 + '%</b>') + icon('right', 16, 2.4) + '</a>';
     });
     var q = queuePoints().length;
@@ -3865,7 +3865,7 @@
 
       /* наповнення карти — перед списком сіл, темний згорнутий рядок */
       (mapOnly() ? '' : (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })()) +
-      '<div class="small mute" style="padding:8px 4px 0;font-size:13px">' + (mapOnly() ? 'Села · кольори — доступ, % праворуч — нанесено з абонентів села' : 'Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів') + '</div>' +
+      (mapOnly() ? '<div class="between" style="padding:10px 4px 0"><b style="font-size:20px">Села</b><span class="small mute">справа — % нанесених</span></div>' : '') + '<div class="small mute" style="padding:8px 4px 0;font-size:13px' + (mapOnly() ? ';display:none' : '') + '">' + (mapOnly() ? '' : 'Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів') + '</div>' +
       '<div class="card vlist">' + rows.join('') + '</div>' +
       '<button class="btn sec" data-act="newVillage">' + icon('plus', 18) + 'Додати нове село</button></div>' + tabs('villages');
   }

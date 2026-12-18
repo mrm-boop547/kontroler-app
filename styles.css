@@ -481,3 +481,4 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 /* «Огляд»: підписи під смугою села */
 .vleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#52525B}.vleg .dot{margin-right:4px}.vleg b{font-weight:800;color:#111}.vleg i{font-style:normal;margin-left:3px;color:#71717A}
 .vli{display:inline-flex;align-items:center;white-space:nowrap}.vleg{gap:4px 14px;font-size:14px}
+.vleg{flex-wrap:nowrap;overflow:hidden;gap:12px;font-size:14px}.vli b{font-weight:700;color:#3F3F46}
