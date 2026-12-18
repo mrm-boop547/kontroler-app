@@ -514,3 +514,19 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .pe-sub{margin-top:6px;background:#F7F7F8;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
 .pe-subh{font-size:14px;font-weight:800;color:#3F3F46}
 .pe-sub .tag{background:#fff}
+/* редагування точки: підписи над картками, перемикачі списком, колір лише як сигнал */
+#pe-ov .pe-lab{font-size:13px;font-weight:700;color:#71717A;text-transform:uppercase;letter-spacing:.05em;padding:8px 6px 0;margin-bottom:-4px;align-items:center}
+#pe-ov .pe-lab .iconbtn,#pe-ov .pe-lab button{width:30px;height:30px;text-transform:none}
+#pe-ov .pe-feat{gap:0;padding-top:4px;padding-bottom:12px}
+#pe-ov .pe-feat>.opt{background:none;border:0;border-radius:0;border-bottom:1px solid #F1F1F3;padding:0;min-height:56px;color:#111}
+#pe-ov .pe-feat>.opt.on{background:none;color:#111}
+#pe-ov .pe-feat>.opt.on .sw{background:#111}
+#pe-ov .pe-feat>.opt.on.jur .sw{background:#7C3AED}
+#pe-ov .pe-feat>.opt.on.ruin .sw{background:#DC2626}
+#pe-ov .pe-feat .pe-sub{margin-top:12px}
+#pe-ov .pe-acc .opt{border-width:2px}
+#pe-ov .pe-acc .opt.on{color:#111}
+#pe-ov .pe-acc .opt.on[data-v=g]{background:#ECFDF3;border-color:#16A34A}
+#pe-ov .pe-acc .opt.on[data-v=y]{background:#FFF7E6;border-color:#F59E0B}
+#pe-ov .pe-acc .opt.on[data-v=r]{background:#FEF2F2;border-color:#DC2626}
+#pe-ov .pe-acc .opt.on[data-v=n]{background:#F4F4F5;border-color:#71717A}
