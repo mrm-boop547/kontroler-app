@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.32.0';
+  var VERSION = '0.32.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2538,7 +2538,7 @@
       '<div id="sheet"></div>' + tabs('map');
     bindVillageSelect('vsel');
     renderSheet(); bindSearch();
-    var doFit = function () { updateMap(); var sel = S.points.get(S.sel); if (renderMap.fitNext !== false) { var vp = villagePoints(), c180 = routeCfg().round === '180' ? vp.filter(function (p) { return p.status !== 'n' && in180(p); }) : []; fitTo(sel ? [sel] : c180.length ? c180 : vp); } renderMap.fitNext = true; };
+    var doFit = function () { updateMap(); var sel = S.points.get(S.sel); if (renderMap.fitNext !== false) { var vp = villagePoints(), c180 = routeCfg().round === '180' ? vp.filter(function (p) { return p.status !== 'n' && in180(p); }) : []; var SFf = streetSet(), stp = SFf ? vp.filter(function (p) { return SFf[p.id]; }) : null; fitTo(sel && !stp ? [sel] : stp && stp.length ? stp : c180.length ? c180 : vp); } renderMap.fitNext = true; };
     if (mapReady) doFit(); else S.pendingFit = doFit;
     startGps();
     var lastRecalc = 0;
@@ -2975,11 +2975,28 @@
     var nc = Object.assign({}, S.meta.routeCfg || {}); nc.streets = Object.assign({}, nc.streets || {}); nc.streets[v] = val ? [val] : [];
     setMeta('routeCfg', nc).then(function () { S.route = null; S.sel = null; renderMap.fitNext = true; renderAll.fitNext = true; render(); });
   }
+  /* точка явно не в цьому селі: поза межею села (якщо межа є) і далі 1 км від його середини; без межі — далі 3 км.
+     Так видно точки, які записали не в те село (напр. Здолбунів → Здовбиця) */
+  function farFromVillage(v) {
+    var ps = villagePoints(v); if (ps.length < 5) return {};
+    var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; };
+    var c = { lat: med(ps.map(function (p) { return p.lat; })), lon: med(ps.map(function (p) { return p.lon; })) };
+    var rings = ((S.meta.satGeo || {})[v] || {}).rings || [];
+    var inPoly = function (p) { var inn = false; rings.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var yi = r[i][1], yj = r[j][1], xi = r[i][0], xj = r[j][0]; if ((yi > p.lat) !== (yj > p.lat) && p.lon < (xj - xi) * (p.lat - yi) / (yj - yi) + xi) inn = !inn; } }); return inn; };
+    var out = {}; ps.forEach(function (p) { if (rings.length ? !inPoly(p) && dist(p, c) > 1000 : dist(p, c) > 3000) out[p.id] = 1; });
+    return out;
+  }
   function pickStreet() {
     var v = village(); if (!v || v === ALL) return;
-    var cnt = {}; villagePoints().forEach(function (p) { if (p.street) cnt[p.street] = (cnt[p.street] || 0) + 1; });
-    var L = streetSel(), list = Object.keys(cnt).sort(ukSort).map(function (n) { return { v: n, l: n, sub: cnt[n] + ' ' + plural(cnt[n], 'точка', 'точки', 'точок') }; });
-    openSheet('Вулиця · ' + v, [{ v: '', l: 'Усі вулиці', sub: 'показати все село' }].concat(letterHeads(list)), L && L.length === 1 ? L[0] : '', setStreet);
+    var far = farFromVillage(v), cnt = {}, fc = {};
+    villagePoints().forEach(function (p) { if (!p.street) return; cnt[p.street] = (cnt[p.street] || 0) + 1; if (far[p.id]) fc[p.street] = (fc[p.street] || 0) + 1; });
+    var mk = function (n) { var f = fc[n] || 0; return { v: n, l: n, sub: cnt[n] + ' ' + plural(cnt[n], 'точка', 'точки', 'точок') + (f ? ' · ' + (f === cnt[n] ? 'усі' : f) + ' далеко від села' : '') }; };
+    var names = Object.keys(cnt).sort(ukSort);
+    /* вулиці, де всі точки далеко від села, — окремо внизу: швидше за все, їх записали не в те село */
+    var ok = names.filter(function (n) { return (fc[n] || 0) < cnt[n]; }), bad = names.filter(function (n) { return (fc[n] || 0) === cnt[n]; });
+    var L = streetSel();
+    openSheet('Вулиця · ' + v, [{ v: '', l: 'Усі вулиці', sub: 'показати все село' }].concat(letterHeads(ok.map(mk)),
+      bad.map(function (n, i) { var o = mk(n); if (!i) o.head = 'Схоже, з іншого села: перевірте, де стоять точки'; return o; })), L && L.length === 1 ? L[0] : '', setStreet);
   }
   function allF() { return S.meta.allF || { st: [], cy: [] }; }
   var vbCache = {};
