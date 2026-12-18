@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.30.1';
+  var VERSION = '0.30.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -1646,8 +1646,11 @@
     app.innerHTML = '<div class="screen simple-home">' +
       '<div class="col" style="gap:2px;padding:6px 4px 0"><span class="sh-mute">Добрий день,</span><span class="sh-name">' + esc(nm) + '</span></div>' +
       '<div class="card" style="gap:8px"><span class="sh-mute">Ви працюєте в селі</span>' + villageSelect() +
-        (village() !== ALL && active.length ? '<span class="sh-prog">Пройдено ' + fmt(done) + ' з ' + fmt(active.length) + '</span><div class="sh-bar"><i style="width:' + pc + '%"></i></div>' : '') + '</div>' +
-      '<a class="sh-big dark" href="#map">' + icon('nav', 30, 2.4) + '<span><b>Почати обхід</b><small>карта веде від адреси до адреси</small></span></a>' +
+        (mapHome() ? (function () { var vt = (S.meta.vTotals || {})[village()], td = ps.filter(function (p) { return String(p.created || '').slice(0, 10) === dayKey(); }).length;
+          return '<span class="sh-prog">Нанесено ' + fmt(ps.length) + (vt ? ' з ' + fmt(vt) : '') + ' точок' + (td ? ' · сьогодні +' + td : '') + '</span>' + (vt ? '<div class="sh-bar"><i style="width:' + pct(ps.length, vt) + '%"></i></div>' : ''); })()
+          : village() !== ALL && active.length ? '<span class="sh-prog">Пройдено ' + fmt(done) + ' з ' + fmt(active.length) + '</span><div class="sh-bar"><i style="width:' + pc + '%"></i></div>' : '') + '</div>' +
+      (mapHome() ? '<a class="sh-big dark" href="#map">' + icon('map', 30, 2.4) + '<span><b>Відкрити карту</b><small>усі точки села, додати нову тапом</small></span></a>'
+        : '<a class="sh-big dark" href="#map">' + icon('nav', 30, 2.4) + '<span><b>Почати обхід</b><small>карта веде від адреси до адреси</small></span></a>') +
       '<button class="sh-big" data-act="here">' + icon('pin', 30, 2.4) + '<span><b>Я біля будинку</b><small>відкрити адресу або додати нову</small></span></button>' +
       '<button class="sh-big" data-act="ghSync">' + icon('sync', 30, 2.4) + '<span><b>Надіслати дані</b><small' + (last && Date.now() - last < 864e5 ? ' class="okc">надіслано ' + dt(last) + ' о ' + new Date(last).toTimeString().slice(0, 5) : '>ще не надсилали сьогодні') + '</small></span></button>' +
       '</div>' + tabs('home');
@@ -3022,7 +3025,7 @@
       return '<button class="chip fchip' + (on ? ' on' : '') + '" data-act="allF" data-g="' + grp + '" data-v="' + v + '">' + (dot ? dotHtml(v) : '') + label + ' <span style="opacity:.6">' + fmt(n) + '</span></button>';
     };
     var open = S.meta.allMin === false;
-    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l" data-act="toggleAll">' + icon('grid', 16) + 'Фільтри' + (allActive(F) ? ' (' + allActive(F) + ')' : '') + '<span class="mute" style="font-weight:600;margin-left:4px">· ' + fmt(shown.length) + '</span><span style="display:flex' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 16, 2.6) + '</span></button>' + mapSeg('all') + '</div>' + (!open ? ''
+    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l fbtn" data-act="toggleAll" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('grid', 18) + '<span class="fbtn-t">Фільтри</span>' + (allActive(F) ? '<span class="fbadge">' + allActive(F) + '</span>' : '') + '<span class="fbtn-n">' + fmt(shown.length) + ' т.</span><span style="display:flex;flex-shrink:0' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 18, 2.6) + '</span></button>' + mapSeg('all') + '</div>' + (!open ? ''
       : '<div class="card" style="padding:12px;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.06)">' +
         '<div class="small mute">Доступ</div><div class="tags">' + ST_ORDER.map(function (s) { return chip('st', s, ST[s].short, cs[s], true); }).join('') + chip('st', 'jur', 'Юридичні', cs.jur, true) + '</div>' +
         '<div class="small mute">Норма ' + NORM() + ' днів</div><div class="tags">' + CY().map(function (c) { return chip('cy', c[0], c[1], cc[c[0]]); }).join('') + '</div>' +
@@ -3808,6 +3811,22 @@
   }
 
   /* ---------- Села ---------- */
+  /* «Лише карта»: застосунок не підключений до бази обленерго, тож показники, пломби, норма 180 днів ховаються.
+     Нічого не видаляється — вимикається перемикачем у «Налаштуваннях» */
+  function mapOnly() { return true; }
+  function mapHome() { return false; }
+  function mapOnlyTop() {
+    var all = Array.from(S.points.values()), c = counts(all), cov = coverage(), P = pct(cov.placed, cov.total);
+    var today = dayKey(Date.now()), td = all.filter(function (p) { return String(p.created || '').slice(0, 10) === today; }).length;
+    var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? '#fff;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
+    return '<div class="card" style="gap:14px"><div class="col" style="gap:2px"><span class="small mute" style="font-size:14px">Нанесено на карту</span>' +
+      '<div class="between" style="align-items:flex-end"><b style="font-size:34px;line-height:1.05">' + fmt(cov.placed) + ' <span class="mute" style="font-size:17px;font-weight:600">з ' + fmt(cov.total) + '</span></b><b style="font-size:30px">' + P + '%</b></div></div>' +
+      '<div class="bar" style="height:12px"><span style="flex:' + cov.placed + ' 1 0;background:#111"></span><span style="flex:' + Math.max(0, cov.total - cov.placed) + ' 1 0;background:#ECECEF"></span></div>' +
+      (td ? '<span class="small" style="font-weight:700;color:#15803D">Сьогодні +' + fmt(td) + '</span>' : '') +
+      '<div class="bar" style="height:12px">' + ST_ORDER.map(seg).join('') + '</div>' +
+      '<div class="grid2" style="gap:10px 14px">' + ST_ORDER.map(function (s2) { return '<div class="col" style="gap:0"><span class="row" style="gap:6px;font-size:15px">' + dotHtml(s2) + ST[s2].label + '</span><b style="font-size:22px">' + fmt(c[s2]) + ' <span class="mute" style="font-size:15px">' + pct(c[s2], all.length) + '%</span></b></div>'; }).join('') + '</div>' +
+      '<a class="btn" href="#report">' + icon('chart', 18) + 'Хто скільки вніс</a></div>';
+  }
   function renderVillages() {
     var vs = villages(), allActive = 0, allRead = 0, vt = S.meta.vTotals || {};
     if (S.vEdit) return renderVillageTotals(vs, vt);
@@ -3832,20 +3851,21 @@
       if (pl.length && !inP && !rows.restHead) { rows.restHead = 1; head = '<div class="vgrp">Інші села</div>'; }
       return head + '<a class="vrow" href="#village/' + encodeURIComponent(v.name) + '">' +
         '<span class="col" style="flex:1;min-width:0;gap:4px"><span class="row" style="gap:6px;min-width:0"><b class="vname">' + esc(v.name) + '</b>' + '<span class="small mute" style="margin-left:auto;white-space:nowrap">' + fmt(v.n) + ' т.</span></span>' +
-        '<span class="bar vbar">' + ST_ORDER.map(seg).join('') + '</span></span>' +
-        '<b class="vpct">' + R0 + '%</b>' + icon('right', 16, 2.4) + '</a>';
+        '<span class="bar vbar"' + (mapOnly() ? ' style="height:12px"' : '') + '>' + ST_ORDER.map(seg).join('') + '</span>' +
+        (mapOnly() ? '<span class="vleg">' + ST_ORDER.filter(function (s) { return c[s]; }).map(function (s) { return '<span class="vli">' + dotHtml(s) + '<b>' + c[s] + '</b><i>' + pct(c[s], ps.length) + '%</i></span>'; }).join('') + '</span>' : '') + '</span>' +
+        (mapOnly() ? (vt[v.name] ? '<b class="vpct" title="нанесено з абонентів села">' + pct(v.n, vt[v.name]) + '%</b>' : '<span class="vpct"></span>') : '<b class="vpct">' + R0 + '%</b>') + icon('right', 16, 2.4) + '</a>';
     });
     var q = queuePoints().length;
     var needBackup = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     app.innerHTML = '<div class="screen"><div class="col" style="gap:2px;padding:6px 4px 0"><div class="small mute" style="font-size:13px">Здолбунівська дільниця</div><h1 class="h1">Огляд</h1></div>' +
-      /* 1. зведення дільниці: зчитано за норму + план місяця */
-      districtCard() +
+      /* 1. зведення дільниці: зчитано за норму + план місяця (у «Лише карта» — нанесення на карту) */
+      (mapOnly() ? mapOnlyTop() : districtCard()) +
       /* 2. звіт і бригада поруч; бригада — світло-червона, як на головній */
       brigadeCard() +
 
       /* наповнення карти — перед списком сіл, темний згорнутий рядок */
-      (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })() +
-      '<div class="small mute" style="padding:8px 4px 0;font-size:13px">Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів</div>' +
+      (mapOnly() ? '' : (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })()) +
+      '<div class="small mute" style="padding:8px 4px 0;font-size:13px">' + (mapOnly() ? 'Села · кольори — доступ, % праворуч — нанесено з абонентів села' : 'Села · смуга — доступ, % — зчитано за ' + NORM() + ' днів') + '</div>' +
       '<div class="card vlist">' + rows.join('') + '</div>' +
       '<button class="btn sec" data-act="newVillage">' + icon('plus', 18) + 'Додати нове село</button></div>' + tabs('villages');
   }
