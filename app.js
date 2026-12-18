@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.29.13';
+  var VERSION = '0.29.14';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2378,9 +2378,10 @@
     var a = meMarker.getElement().querySelector('.me-acc'); a.style.width = a.style.height = d + 'px';
   }
   var vbTried = {};
-  /* автозбереження для офлайну: обрали село з Wi-Fi — супутник села (і схема вулиць, якщо її ще немає) качаються у фоні */
+  /* автозбереження для офлайну: обрали село, є інтернет — супутник села (і схема вулиць, якщо її ще немає) качаються у фоні */
   var autoTried = {};
-  function onWifi() { var c = navigator.connection; if (!navigator.onLine) return false; if (c && c.saveData) return false; return !c || !c.type || c.type === 'wifi' || c.type === 'ethernet'; }
+  /* будь-яке з'єднання (Wi-Fi чи мобільний), крім увімкненого режиму економії трафіку */
+  function onWifi() { var c = navigator.connection; return navigator.onLine && !(c && c.saveData); }
   function autoOffline() {
     var v = village(); if (!v || v === ALL || !onWifi()) return;
     if (!S.meta.offline && !S.offBusy && !autoTried['_scheme']) { autoTried['_scheme'] = 1; downloadOffline(null); }
@@ -4124,7 +4125,7 @@
         '<div class="small mute" style="line-height:1.5">На телефоні ' + fmt(S.points.size) + ' точок і ' + fmt(S.visits.length) + ' відміток. Вони зберігаються лише тут' + (persisted ? ', захист від автоочищення браузером увімкнено' : '') + '. Робіть копію хоча б раз на кілька днів.</div></div>';
     var phone = installCard(false) + '<div class="col" style="gap:8px"><button class="opt' + (S.meta.keepAwake !== false ? ' on' : '') + '" data-act="keepAwake" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="col" style="gap:2px;text-align:left"><b style="font-size:15px">Екран не гасне під час обходу</b><small>на карті і в картці абонента</small></span><span class="sw' + (S.meta.keepAwake !== false ? ' on' : '') + '"></span></button></div>';
     /* «Я»: щоденне розгорнуте (синхронізація, підготовка до виїзду), рідкісне — у згорнутих «Налаштування» і «Дані та копія» */
-    var prep = '<div class="card" style="gap:4px"><div class="col" style="gap:2px;padding-bottom:6px"><div class="h2">Підготовка до виїзду</div><span class="small mute">Супутник села й схема вулиць зберігаються самі, коли ви обираєте село з Wi-Fi</span></div>' + offline + '</div>';
+    var prep = '<div class="card" style="gap:4px"><div class="col" style="gap:2px;padding-bottom:6px"><div class="h2">Підготовка до виїзду</div><span class="small mute">Супутник села й схема вулиць зберігаються самі, коли ви обираєте село і є інтернет</span></div>' + offline + '</div>';
     var oldBk = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     var bkSide = '<span class="small" style="' + (oldBk ? 'color:#B45309;font-weight:700' : 'color:#71717A') + '">' + (S.meta.lastBackup ? 'копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>';
     return syncCard + prep +
