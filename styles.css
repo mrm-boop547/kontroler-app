@@ -482,3 +482,16 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .vleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#52525B}.vleg .dot{margin-right:4px}.vleg b{font-weight:800;color:#111}.vleg i{font-style:normal;margin-left:3px;color:#71717A}
 .vli{display:inline-flex;align-items:center;white-space:nowrap}.vleg{gap:4px 14px;font-size:14px}
 .vleg{flex-wrap:nowrap;overflow:hidden;gap:12px;font-size:14px}.vli b{font-weight:700;color:#3F3F46}
+.rnavrow{display:flex;align-items:center;gap:4px;font-size:15px}
+.rnav{width:36px;height:36px;border:0;background:none;display:flex;align-items:center;justify-content:center;color:#111;cursor:pointer;padding:0}
+.rnav:disabled{opacity:.25}
+.wrow{display:flex;flex-direction:column;gap:6px;width:100%;border:0;background:none;padding:10px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-top:1px solid #F1F1F3}
+.wrow:first-of-type{border-top:0}
+.wbar{display:block;height:8px;border-radius:4px;background:#F1F1F3;overflow:hidden}.wbar span{display:block;height:100%;border-radius:4px;min-width:2px}
+.me-tag.dk{background:#111;color:#fff}
+.rlink{color:#71717A;text-align:center;align-self:center;padding:4px 12px}
+.vli i{font-style:normal;color:#71717A}
+.c14n{display:block;font-size:13px;font-weight:800;color:#111;line-height:1.3}
+.rleg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}.rleg span{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}.rleg i{font-style:normal;color:#71717A;overflow:hidden;text-overflow:ellipsis}
+.whobtn{height:52px;gap:10px}.whobtn svg:first-child{color:#4ADE80}.whobtn svg:last-child{opacity:.6}
+.c14l:has(.c14n){flex-direction:column;align-items:center;height:30px;line-height:1.2;justify-content:flex-start}

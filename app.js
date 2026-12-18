@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.30.3';
+  var VERSION = '0.31.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2130,36 +2130,62 @@
       return '<div class="c14"><div class="c14b"><span style="height:' + (x.n / mx * 100) + '%;background:#D4D4D8"></span><span style="height:' + (x.ok / mx * 100) + '%;background:#111;position:absolute;bottom:0;left:0;right:0"></span></div><span class="c14l">' + x.lab + '</span></div>';
     }).join('') + '</div><div class="row small mute" style="gap:12px"><span class="row" style="gap:4px"><span class="dot" style="background:#111"></span>зчитано</span><span class="row" style="gap:4px"><span class="dot" style="background:#D4D4D8"></span>усі відмітки</span>' + (k === 'cycle' ? '<span>· стовпчик = тиждень</span>' : '') + '</div>';
   }
+  /* нові точки за проміжок днів [from, to) — так само, як рахує reportData (лише точки з автором) */
+  function ptsIn(from, to) {
+    var f = dayKey(from), t = to === Infinity ? '9999' : dayKey(to), L = [];
+    S.points.forEach(function (p) { var c = String(p.created || ''); if (p.createdBy && c >= f && c < t) L.push(p); });
+    return L;
+  }
+  /* графік нових точок: тиждень — 7 днів, місяць — дні місяця, 180 днів — по тижнях */
+  function ptsChart(k) {
+    var pr = periodRange(k, RO), B = [], DAY = 864e5, d0 = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
+    var now = RO && k !== 'cycle' ? new Date(pr.to - DAY) : new Date(), today0 = d0(now);
+    var add = function (from, to, lab) { B.push({ lab: lab, n: ptsIn(from, to).length }); };
+    if (k === 'week') { var WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']; for (var i = 0; i < 7; i++) { var a = d0(pr.from + i * DAY + 3 * 36e5), dw = new Date(a); add(a, a + DAY, isWorkDay(dw) ? WD[dw.getDay()] : '<span style="opacity:.45">' + WD[dw.getDay()] + '</span>'); } }
+    else if (k === 'month') { for (var t = pr.from; t < pr.to && t <= today0; t += DAY) { var t0 = d0(t + 3 * 36e5), dn = new Date(t0).getDate(); add(t0, t0 + DAY, dn === 1 || dn % 5 === 0 ? dn : ''); } }
+    else { var nW = Math.ceil(NORM() / 7); for (var w = nW - 1; w >= 0; w--) { var e = today0 + DAY - w * 7 * DAY, s0 = e - 7 * DAY; add(s0, e, (w % 6 === 0) ? dt(s0).slice(0, 5) : ''); } }
+    var mx = Math.max(5, Math.max.apply(null, B.map(function (x) { return x.n; })));
+    return '<div class="chart14" style="grid-template-columns:repeat(' + B.length + ',minmax(0,1fr));gap:' + (B.length > 20 ? 2 : 4) + 'px">' + B.map(function (x) {
+      return '<div class="c14"><div class="c14b"><span style="height:' + (x.n / mx * 100) + '%;background:#111;position:absolute;bottom:0;left:0;right:0"></span></div><span class="c14l">' + (B.length <= 7 ? '<b class="c14n">' + (x.n || '·') + '</b>' : '') + x.lab + '</span></div>';
+    }).join('') + '</div>';
+  }
   function renderReport() {
-    var R = reportData(RP);
-    var others = R.who.filter(function (w) { return w.id !== me().id; });
-    app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">Детальна аналітика</h1></div>' +
-      '<div class="seg" style="align-self:flex-start">' + [['day', 'Сьогодні'], ['week', 'Тиждень'], ['month', 'Місяць'], ['cycle', NORM() + ' днів']].map(function (x) { return '<button data-act="rp" data-v="' + x[0] + '" class="' + (RP === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      (RP === 'cycle' ? '' : (function () { var pr = periodRange(RP, RO), ar = function (dir, on) { return '<button class="iconbtn" data-act="ro" data-v="' + dir + '" aria-label="' + (dir < 0 ? 'Попередній період' : 'Наступний період') + '"' + (on ? '' : ' disabled') + ' style="width:40px;height:40px;box-shadow:none;' + (on ? '' : 'opacity:.3') + '">' + icon(dir < 0 ? 'back' : 'right', 18, 2.4) + '</button>'; };
-        return '<div class="between" style="background:#fff;border-radius:16px;padding:6px">' + ar(-1, RO > -60) + '<b style="font-size:16px">' + esc(pr.lab) + '</b>' + ar(1, RO < 0) + '</div>'; })()) +
-      '<div class="card dark" style="gap:12px"><div class="small mute">' + periodRange(RP, RO).lab + ' · днів з обходом: ' + R.days + '</div>' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 12px"><div class="col"><b style="font-size:28px">' + fmt(R.total) + '</b><span class="small mute">адрес пройдено</span></div><div class="col"><b style="font-size:28px">' + fmt(R.ok) + '</b><span class="small mute">зчитано · ' + pct(R.ok, R.total) + '%</span></div>' +
-        '<div class="col"><b style="font-size:28px">' + fmt(R.pts) + '</b><span class="small mute">нових точок на карті' + (R.who.filter(function (w) { return w.pts; }).length > 1 ? ' · усі контролери' : '') + '</span></div><div class="col"><b style="font-size:28px">' + fmt(R.note || 0) + '</b><span class="small mute">візитів (записок)</span></div></div>' +
-        '<div class="small mute">≈ ' + (R.days ? Math.round(R.total / R.days) : 0) + ' адрес на день обходу</div></div>' +
-      '<div class="card"><div class="h2" style="font-size:15px">Результати обходу</div>' + RESULTS.map(function (r) {
-        var n = R[r[0]] || 0; return '<div class="between"><span>' + r[1] + '</span><span class="row"><span style="width:110px;height:8px;border-radius:4px;background:#F1F1F3;overflow:hidden;display:flex"><span style="width:' + pct(n, R.total) + '%;background:' + (r[0] === 'ok' ? '#16A34A' : r[0] === 'empty' ? '#A1A1AA' : r[0] === 'note' ? '#111111' : '#F59E0B') + '"></span></span><b style="width:40px;text-align:right">' + n + '</b></span></div>';
-      }).join('') + '</div>' +
-      /* графік — лише для тижня, місяця і 180 днів; для «Сьогодні» окремого блоку немає */
-      (RP === 'day' ? '' : '<div class="card"><div class="h2" style="font-size:15px">' + ({ week: 'По днях тижня', month: 'По днях місяця', cycle: 'По тижнях за ' + NORM() + ' днів' })[RP] + '</div>' + reportChart(RP) + '</div>') +
-      (others.length ? '<div class="card" style="gap:4px"><div class="between"><div class="h2" style="font-size:15px">По контролерах</div></div>' +
-        /* мій рядок — першим і виділеним, з підписами чисел; навіть якщо відміток ще немає */
-        (function () { var mid = me().id, mw = R.who.filter(function (w) { return w.id === mid; })[0] || { id: mid, v: 0, ok: 0, pts: 0, miss: 0, note: 0 };
-          var stat = function (n, l) { return '<div class="col" style="gap:0"><b style="font-size:24px;line-height:1.1">' + fmt(n) + '</b><span style="font-size:12px;color:#A1A1AA">' + l + '</span></div>'; };
-          return '<button class="me-row" data-act="whoMap" data-v="' + esc(mid) + '"><div class="between" style="width:100%"><span class="row" style="gap:8px">' + icon('user', 18) + '<b style="font-size:16px">' + esc(me().name || 'Я') + '</b><span class="me-tag">це ви</span></span>' + icon('right', 14, 2.4) + '</div>' +
-            '<div class="grid3" style="width:100%">' + stat(mw.v, 'адрес') + stat(mw.ok, 'зчитано · ' + pct(mw.ok, mw.v) + '%') + stat(mw.pts, 'нові точки') + '</div>' +
-            ((mw.miss || mw.note) ? '<span style="font-size:13px;color:#A1A1AA">' + [mw.miss ? 'нема доступу ' + mw.miss : '', mw.note ? 'записок ' + mw.note : ''].filter(Boolean).join(' · ') + '</span>' : '') + '</button>'; })() +
-        (R.who.filter(function (w) { return w.id !== me().id; }).length ? R.who.filter(function (w) { return w.id !== me().id; }).map(function (w) {
-          return '<button class="list-row" data-act="whoMap" data-v="' + esc(w.id) + '" style="border-left:0;border-right:0;border-bottom:0;background:none;width:100%;text-align:left;padding:10px 0">' + icon('user', 18) +
-            '<div class="col" style="flex-grow:1;min-width:0;gap:6px"><div class="between"><b>' + esc(whoName(w.id)) + '</b>' + icon('right', 14, 2.4) + '</div>' +
-            '<div class="grid3" style="width:100%">' + [[w.v, 'адрес'], [w.ok, 'зчитано · ' + pct(w.ok, w.v) + '%'], [w.pts, 'нові точки']].map(function (x) { return '<div class="col" style="gap:0"><b style="font-size:20px;line-height:1.1">' + fmt(x[0]) + '</b><span class="small mute">' + x[1] + '</span></div>'; }).join('') + '</div>' +
-            ((w.note || w.miss) ? '<span class="small mute">' + [w.note ? 'записок ' + w.note : '', w.miss ? 'нема доступу ' + w.miss : ''].filter(Boolean).join(' · ') + '</span>' : '') + '</div></button>';
-        }).join('') : '<div class="small mute" style="padding:8px 0">Відміток колег за цей період немає. Вони з\'являються після синхронізації («Я» → «Синхронізація»).</div>') + '</div>' : '') +
-      '<div class="row" style="gap:8px"><button class="btn" data-act="shareReport" style="flex:1">Надіслати звіт</button><button class="btn sec" data-act="csvVisits" style="flex:1;height:56px">Журнал у Excel</button></div>' +
+    var R = reportData(RP), pr = periodRange(RP, RO), mid = me().id;
+    var newP = ptsIn(pr.from, pr.to), c = counts(newP);
+    /* порівняння з попереднім таким самим періодом */
+    var prev = RP === 'cycle' ? null : (function () { var q = periodRange(RP, RO - 1); return ptsIn(q.from, q.to).length; })();
+    var prevLab = ({ day: RO === 0 ? 'учора' : 'попереднього дня', week: 'минулого тижня', month: 'минулого місяця' })[RP];
+    var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? '#fff;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
+    var ar = function (dir, on) { return '<button class="rnav" data-act="ro" data-v="' + dir + '" aria-label="' + (dir < 0 ? 'Попередній період' : 'Наступний період') + '"' + (on ? '' : ' disabled') + '>' + icon(dir < 0 ? 'back' : 'right', 18, 2.4) + '</button>'; };
+    /* хто скільки вніс — рейтинг за новими точками; мій рядок завжди є */
+    var who = R.who.slice(); if (!who.some(function (w) { return w.id === mid; })) who.push({ id: mid, v: 0, ok: 0, pts: 0, miss: 0, note: 0 });
+    who.sort(function (a, b) { return b.pts - a.pts || b.v - a.v; });
+    var mxW = Math.max(1, Math.max.apply(null, who.map(function (w) { return w.pts; })));
+    app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">Аналітика</h1></div>' +
+      '<div class="col" style="gap:6px"><div class="seg" style="align-self:flex-start">' + [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць'], ['cycle', NORM() + ' днів']].map(function (x) { return '<button data-act="rp" data-v="' + x[0] + '" class="' + (RP === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (RP === 'cycle' ? '' : '<div class="rnavrow">' + ar(-1, RO > -60) + '<b>' + esc(pr.lab) + '</b>' + ar(1, RO < 0) + '</div>') + '</div>' +
+      /* 1. головне — скільки нанесли */
+      '<div class="card" style="gap:12px"><span class="small mute" style="font-size:14px">Нанесено на карту' + (RP === 'cycle' ? ' · ' + esc(pr.lab.toLowerCase()) : '') + '</span>' +
+        '<div class="between" style="align-items:flex-end"><b style="font-size:40px;line-height:1">+' + fmt(newP.length) + ' <span class="mute" style="font-size:17px;font-weight:600">' + plural(newP.length, 'точка', 'точки', 'точок') + '</span></b>' +
+        (prev != null ? '<span class="small" style="text-align:right;font-weight:700;color:' + (newP.length >= prev ? '#15803D' : '#A1A1AA') + '">' + prevLab + '<br>+' + fmt(prev) + '</span>' : '') + '</div>' +
+        (newP.length ? '<div class="bar" style="height:12px">' + ST_ORDER.map(seg).join('') + '</div>' +
+          '<div class="rleg">' + ST_ORDER.filter(function (s2) { return c[s2]; }).map(function (s2) { return '<span>' + dotHtml(s2) + '<b>' + c[s2] + '</b><i>' + ST[s2].label.toLowerCase() + '</i></span>'; }).join('') + '</div>' : '') +
+      '</div>' +
+      /* 2. хто скільки вніс */
+      '<div class="card" style="gap:2px"><div class="h2" style="font-size:17px;padding-bottom:6px">Хто скільки вніс</div>' + who.map(function (w) {
+        var my = w.id === mid;
+        return '<button class="wrow" data-act="whoMap" data-v="' + esc(w.id) + '"><div class="between"><span class="row" style="gap:8px;min-width:0"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(my ? (me().name || 'Я') : whoName(w.id)) + '</b>' + (my ? '<span class="me-tag dk">я</span>' : '') + '</span><span class="row" style="gap:6px"><b style="font-size:18px">' + fmt(w.pts) + '</b>' + icon('right', 14, 2.4) + '</span></div>' +
+          '<span class="wbar"><span style="width:' + (w.pts / mxW * 100) + '%;background:' + (my ? '#111' : '#A1A1AA') + '"></span></span></button>';
+      }).join('') +
+      (R.who.filter(function (w) { return w.id !== mid; }).length ? '' : '<div class="small mute" style="padding-top:8px">Колеги з\'являються після синхронізації («Я» → «Синхронізація»).</div>') + '</div>' +
+      /* 3. по днях */
+      (RP === 'day' ? '' : '<div class="card"><div class="h2" style="font-size:17px">' + ({ week: 'Точки по днях', month: 'Точки по днях', cycle: 'Точки по тижнях' })[RP] + '</div>' + ptsChart(RP) + '</div>') +
+      /* 4. обхід — компактно; без відміток лише один рядок */
+      (R.total ? '<div class="card" style="gap:10px"><div class="between"><div class="h2" style="font-size:17px">Обхід</div><span class="small mute">днів: ' + R.days + '</span></div>' +
+          '<div class="grid2" style="gap:10px 14px">' + [[R.total, 'адрес пройдено'], [R.ok, 'зчитано · ' + pct(R.ok, R.total) + '%'], [R.none || 0, 'нема доступу'], [R.note || 0, 'записок']].map(function (x) { return '<div class="col" style="gap:0"><b style="font-size:22px">' + fmt(x[0]) + '</b><span class="small mute">' + x[1] + '</span></div>'; }).join('') + '</div></div>'
+        : '<div class="card" style="padding:14px 16px"><div class="between"><b>Обхід</b><span class="small mute">показників не знімали</span></div></div>') +
+      '<button class="btn" data-act="shareReport">Надіслати звіт</button>' +
+      '<button class="linkbtn rlink" data-act="csvVisits">Журнал у Excel</button>' +
       '</div>' + tabs('villages');
   }
   function reportText() {
@@ -3825,7 +3851,7 @@
       (td ? '<span class="small" style="font-weight:700;color:#15803D">Сьогодні +' + fmt(td) + '</span>' : '') +
       '<div class="small mute" style="font-size:14px;padding-top:4px;border-top:1px solid #F1F1F3">Доступ на нанесених точках</div>' +
       '<div class="grid2" style="gap:10px 14px">' + ST_ORDER.map(function (s2) { return '<div class="col" style="gap:0"><span class="row" style="gap:6px;font-size:15px">' + dotHtml(s2) + ST[s2].label + '</span><b style="font-size:22px">' + fmt(c[s2]) + ' <span class="mute" style="font-size:15px">' + pct(c[s2], all.length) + '%</span></b></div>'; }).join('') + '</div>' +
-      '<a class="btn sec" href="#report" style="height:48px">' + icon('chart', 18) + 'Хто скільки вніс</a></div>';
+      '<a class="btn whobtn" href="#report">' + icon('chart', 20) + 'Хто скільки вніс' + icon('right', 16, 2.6) + '</a></div>';
   }
   function renderVillages() {
     var vs = villages(), allActive = 0, allRead = 0, vt = S.meta.vTotals || {};
