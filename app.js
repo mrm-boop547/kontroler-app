@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.31.7';
+  var VERSION = '0.32.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2454,7 +2454,7 @@
     var list = mapMode === 'all' ? allFiltered() : villagePoints(), cm = cycleMap();
     var TT = mapMode === 'route' && trailOn() && !S.filter ? todayTouched() : null; if (TT && !TT.__n) TT = null;
     /* коло 180: на карті маршруту лише точки, не зчитані довше за норму (+ відвідані сьогодні, щоб бачити пройдене) */
-    if (mapMode === 'route') list = routePts(list);
+    if (mapMode === 'route') { list = routePts(list); var SFr = streetSet(); if (SFr) list = list.filter(function (p) { return SFr[p.id] || p.id === S.sel; }); }
     list.forEach(function (p) {
       var num = order[p.id] || 0;
       var dim = p.id === S.sel ? false : mapMode === 'route' ? (S.filter ? !stMatch(p, S.filter) : (r && r.off ? false : !num)) : mapMode === 'all' ? false : true;
@@ -2527,7 +2527,7 @@
     setMeta('mapTab', 'map');
     app.innerHTML = '<div class="mapui" style="top:18px;display:flex;flex-direction:column;gap:10px">' +
       searchBar() + '<div id="apanel" style="display:flex;flex-direction:column;gap:10px;align-items:flex-start' + (AQ ? ';display:none' : '') + '">' +
-      '<div class="between" style="width:100%;gap:8px">' + villageSelect('vsel').replace('class="vsel"', 'class="vsel mrow-l"') + (S.meta.simple ? '' : mapSeg('map')) + '</div>' +
+      '<div class="between" style="width:100%;gap:8px">' + villageSelect('vsel').replace('class="vsel"', 'class="vsel mrow-l"') + (S.meta.simple ? '' : mapSeg('map')) + '</div>' + streetPill() +
       (S.meta.simple ? '<button class="btn here-btn" data-act="here">' + icon('pin', 22) + 'Я біля будинку</button>' : '') + satLine() +
       /* лічильники й фільтри — сховані, відкриваються кнопкою праворуч (більше місця під карту); активний фільтр видно і так */
       '<div class="pill tilebar"' + (S.tbOpen || S.filter ? '' : ' hidden') + ' style="padding:4px 6px;gap:0;max-width:100%;flex-wrap:wrap;height:auto;row-gap:2px">' + ST_ORDER.map(function (s) {
@@ -2955,12 +2955,39 @@
   /* ---------- Усі мітки з фільтрами ---------- */
   function CY() { return [['ok', 'Зчитано вчасно'], ['miss', 'Список ' + NORM()], ['todo', 'Немає даних']]; }
   function cycleState(p) { return readThisCycle(p) ? 'ok' : in180(p) ? 'miss' : 'todo'; }
+  /* вибрана вулиця (або кілька) в обраному селі — спільна для карти обходу, «Усіх точок» і маршруту */
+  function streetSel() { var v = village(); if (!v || v === ALL) return null; var L = (routeCfg().streets || {})[v] || []; return L.length ? L : null; }
+  function streetSet() {
+    var L = streetSel(); if (!L) return null;
+    var k = village() + '|' + L.join('|') + '|' + S.points.size + '|' + Math.floor(Date.now() / 1000);
+    if (streetSet.k === k) return streetSet.m;
+    var m = {}; villagePoints().forEach(function (p) { if (L.indexOf(p.street) >= 0) m[p.id] = 1; });
+    streetSet.k = k; streetSet.m = m; return m;
+  }
+  function streetPill() {
+    var v = village(); if (!v || v === ALL || S.meta.simple) return '';
+    var L = streetSel();
+    return '<div class="row" style="gap:6px;max-width:100%"><button class="pill strpill' + (L ? ' on' : '') + '" data-act="pickStreet">' + icon('streets', 16) + '<span class="strpill-t">' + (L ? (L.length === 1 ? esc(L[0]) : L.length + ' ' + plural(L.length, 'вулиця', 'вулиці', 'вулиць')) : 'Усі вулиці') + '</span>' + icon('down', 14, 2.4) + '</button>' +
+      (L ? '<button class="pill strx" data-act="clearStreet" aria-label="Показати всі вулиці">' + icon('close', 16, 2.6) + '</button>' : '') + '</div>';
+  }
+  function setStreet(val) {
+    var v = village(); if (!v || v === ALL) return;
+    var nc = Object.assign({}, S.meta.routeCfg || {}); nc.streets = Object.assign({}, nc.streets || {}); nc.streets[v] = val ? [val] : [];
+    setMeta('routeCfg', nc).then(function () { S.route = null; S.sel = null; renderMap.fitNext = true; renderAll.fitNext = true; render(); });
+  }
+  function pickStreet() {
+    var v = village(); if (!v || v === ALL) return;
+    var cnt = {}; villagePoints().forEach(function (p) { if (p.street) cnt[p.street] = (cnt[p.street] || 0) + 1; });
+    var L = streetSel(), list = Object.keys(cnt).sort(ukSort).map(function (n) { return { v: n, l: n, sub: cnt[n] + ' ' + plural(cnt[n], 'точка', 'точки', 'точок') }; });
+    openSheet('Вулиця · ' + v, [{ v: '', l: 'Усі вулиці', sub: 'показати все село' }].concat(letterHeads(list)), L && L.length === 1 ? L[0] : '', setStreet);
+  }
   function allF() { return S.meta.allF || { st: [], cy: [] }; }
   var vbCache = {};
   function visitedBy(who) { var key = who + ':' + S.visits.length; if (vbCache.k === key) return vbCache.m; var m = {}; S.visits.forEach(function (v) { if ((v.by || me().id) === who) m[v.pointId] = 1; }); vbCache = { k: key, m: m }; return m; }
   function authors() { var a = {}; a[me().id] = 1; S.visits.forEach(function (v) { if (v.by) a[v.by] = 1; }); S.points.forEach(function (p) { if (p.createdBy) a[p.createdBy] = 1; }); return Object.keys(a); }
   /* skip: група фільтра, яку не враховуємо (для лічильників на чипах цієї ж групи) */
   function allPass(p, F, skip) {
+    var SF = streetSet(); if (SF && !SF[p.id]) return false;
     if (skip !== 'st' && F.st.length && !F.st.some(function (f) { return stMatch(p, f); })) return false;
     if (skip !== 'cy' && F.cy.length && F.cy.indexOf(cycleState(p)) < 0) return false;
     var who = F.who || (F.mine ? me().id : null);
@@ -3059,7 +3086,7 @@
       return '<button class="chip fchip' + (on ? ' on' : '') + '" data-act="allF" data-g="' + grp + '" data-v="' + v + '">' + (dot ? dotHtml(v) : '') + label + ' <span style="opacity:.6">' + fmt(n) + '</span></button>';
     };
     var open = S.meta.allMin === false;
-    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l fbtn" data-act="toggleAll" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('grid', 18) + '<span class="fbtn-t">Фільтри</span>' + (allActive(F) ? '<span class="fbadge">' + allActive(F) + '</span>' : '') + '<span class="fbtn-n">' + fmt(shown.length) + ' т.</span><span style="display:flex;flex-shrink:0' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 18, 2.6) + '</span></button>' + mapSeg('all') + '</div>' + (!open ? ''
+    var panel = '<div class="between" style="gap:8px"><button class="pill tilebar mrow-l fbtn" data-act="toggleAll" aria-expanded="' + (open ? 'true' : 'false') + '">' + icon('grid', 18) + '<span class="fbtn-t">Фільтри</span>' + (allActive(F) ? '<span class="fbadge">' + allActive(F) + '</span>' : '') + '<span class="fbtn-n">' + fmt(shown.length) + ' т.</span><span style="display:flex;flex-shrink:0' + (open ? ';transform:rotate(180deg)' : '') + '">' + icon('down', 18, 2.6) + '</span></button>' + mapSeg('all') + '</div>' + streetPill() + (!open ? ''
       : '<div class="card" style="padding:12px;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.06)">' +
         '<div class="small mute">Доступ</div><div class="tags">' + ST_ORDER.map(function (s) { return chip('st', s, ST[s].short, cs[s], true); }).join('') + chip('st', 'jur', 'Юридичні', cs.jur, true) + '</div>' +
         '<div class="small mute">Норма ' + NORM() + ' днів</div><div class="tags">' + CY().map(function (c) { return chip('cy', c[0], c[1], cc[c[0]]); }).join('') + '</div>' +
@@ -4359,6 +4386,8 @@
       case 'allF': var F = Object.assign({ st: [], cy: [] }, S.meta.allF || {}), g = el.getAttribute('data-g'), vv = el.getAttribute('data-v');
         F[g] = F[g].indexOf(vv) >= 0 ? F[g].filter(function (x) { return x !== vv; }) : F[g].concat([vv]);
         setMeta('allF', F); render(); break;
+      case 'pickStreet': pickStreet(); break;
+      case 'clearStreet': setStreet(''); break;
       case 'allReset': setMeta('allF', { st: [], cy: [] }); render(); break;
       case 'toggleAll': setMeta('allMin', !(S.meta.allMin !== false)); renderAll.fitNext = false; render(); break;
       case 'toggleSheet': setMeta('sheetMin', !S.meta.sheetMin); renderSheet(); break;

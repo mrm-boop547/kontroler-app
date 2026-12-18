@@ -531,3 +531,7 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 #pe-ov .pe-acc .opt.on[data-v=r]{background:#FEF2F2;border-color:#DC2626}
 #pe-ov .pe-acc .opt.on[data-v=n]{background:#F4F4F5;border-color:#71717A}
 #pe-ov .pe-lab{font-size:17px;font-weight:800;color:#111;text-transform:none;letter-spacing:0;padding:10px 6px 2px;margin-bottom:-2px}
+.strpill{height:40px;padding:0 14px;gap:6px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.08);max-width:calc(100vw - 90px)}
+.strpill-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strpill.on{background:#111;color:#fff}
+.strx{width:40px;height:40px;padding:0;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.08)}
