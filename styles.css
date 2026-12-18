@@ -495,3 +495,11 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .rleg{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:14px}.rleg span{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap}.rleg i{font-style:normal;color:#71717A;overflow:hidden;text-overflow:ellipsis}
 .whobtn{height:52px;gap:10px}.whobtn svg:first-child{color:#4ADE80}.whobtn svg:last-child{opacity:.6}
 .c14l:has(.c14n){flex-direction:column;align-items:center;height:30px;line-height:1.2;justify-content:flex-start}
+.hero .hseg{display:flex;gap:4px;background:#2A2A2E;border-radius:14px;padding:4px}
+.hero .hseg button{flex:1;height:36px;border:0;border-radius:10px;background:transparent;color:#A1A1AA;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.hero .hseg button.on{background:#fff;color:#111}
+.hmap{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:14px;background:#2A2A2E;color:#fff;font-weight:700;font-size:15px;text-decoration:none}.hmap svg{color:#4ADE80}
+.htiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.htile{display:flex;flex-direction:column;gap:2px;padding:14px;border-radius:20px;background:#fff;color:#111;text-decoration:none;min-width:0}
+.htile .hico{width:40px;height:40px;margin-bottom:8px}.htile b{font-size:16px}.htile span:last-child{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hwarn{color:#B45309;font-weight:700}

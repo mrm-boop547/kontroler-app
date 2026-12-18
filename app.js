@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.31.0';
+  var VERSION = '0.31.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -1666,25 +1666,33 @@
     var r180 = routeCfg().round === '180', left = r180 ? left180 : leftPlan;
     var r = ensureRoute(); var first = r && r.ids.length ? S.points.get(r.ids[0]) : null;
     var km = r ? fdist(r.meters) : '—', hrs = r ? Math.max(1, Math.round((r.meters / 1.25 / 60 + r.ids.length * 3) / 60)) : 0;
-    var needBackup = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
+    /* резервна копія — на головній лише якщо її не було понад 7 днів; кнопка завжди є в «Я» */
+    var needBackup = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 7 * 864e5;
+    var nR = r ? r.ids.length : 0, p0 = plan(), sv = village() && village() !== ALL ? splitOf(village()) : null;
+    var BL = brigadeList(), bN = BL.new.length;
+    var why = nR ? '' : (!r180 && !p0 && village() === ALL ? 'Задайте села в плані, щоб зібрати маршрут' : left ? 'Маршрут збереться, коли відкриєте карту' : 'Усі адреси вже пройдено');
+    var tile = function (href, ic, title, sub, warn) { return '<a href="' + href + '" class="htile"><span class="hico">' + icon(ic, 20) + '</span><b>' + title + '</b><span class="' + (warn ? 'hwarn' : 'mute') + '">' + sub + '</span></a>'; };
     app.innerHTML = '<div class="screen">' +
       '<div class="between">' + villageSelect('vsel') + '<button class="iconbtn" data-act="search" aria-label="Пошук адреси">' + icon('search') + '</button></div>' +
-      '<div class="col" style="gap:2px;padding:4px 2px 0"><div class="small mute" style="font-size:13px">' + monthName() + ' · сьогодні</div><h1 class="h1">' + left + ' адрес чекають</h1></div>' +
-      '<div class="seg segw" style="background:#fff;box-shadow:none;height:48px"><button data-act="round" data-v="plan" class="' + (r180 ? '' : 'on') + '" style="height:40px">Плановий · ' + leftPlan + '</button>' +
-        '<button data-act="round" data-v="180" class="' + (r180 ? 'on' : '') + '" style="height:40px">Коло ' + NORM() + ' · ' + left180 + '</button></div>' +
-      planTile() +
-      planCard() +
-      streetsCard() +
-      statusList() +
-      '<a href="#map" data-act="startRoute" class="card big dark" style="gap:16px">' +
-        '<div class="between" style="align-items:flex-start"><div class="col" style="gap:4px"><span style="font-size:22px;font-weight:800">Почати обхід</span>' +
-        '<span class="small mute" style="font-size:13px">маршрут ' + (r ? r.ids.length : 0) + ' адрес · ' + km + '</span></div>' +
-        '<span style="width:52px;height:52px;border-radius:26px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;flex-shrink:0">' + icon('go', 22, 2.4) + '</span></div>' +
-        '<div class="col" style="gap:8px">' + (first ? '<div class="between small" style="font-size:13px"><span class="mute">Перша адреса</span><span>' + esc(addr(first)) + (S.pos ? ' · ' + fdist(dist(S.pos, first)) : '') + '</span></div>' : '') +
-        goalLine() + '</div></a>' +
-      brigadeCard() +
+      /* 1. головна дія: обхід (усе про маршрут — в одній картці) */
+      '<div class="card big dark hero" style="gap:14px">' +
+        '<a href="#map" data-act="startRoute" class="between" style="align-items:flex-start;color:inherit;text-decoration:none"><div class="col" style="gap:4px;min-width:0"><span class="small mute" style="font-size:13px">' + monthName() + ' · ' + fmt(left) + ' адрес чекають</span><span style="font-size:26px;font-weight:800;line-height:1.1">Почати обхід</span>' +
+          '<span class="small" style="font-size:14px;color:#D4D4D8">' + (nR ? 'маршрут ' + nR + ' адрес · ' + km : esc(why)) + '</span></div>' +
+          '<span style="width:56px;height:56px;border-radius:28px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;flex-shrink:0">' + icon('go', 24, 2.4) + '</span></a>' +
+        '<div class="hseg"><button data-act="round" data-v="plan" class="' + (r180 ? '' : 'on') + '">Плановий · ' + fmt(leftPlan) + '</button><button data-act="round" data-v="180" class="' + (r180 ? 'on' : '') + '">Коло ' + NORM() + ' · ' + fmt(left180) + '</button></div>' +
+        (first ? '<div class="between small" style="font-size:13px;gap:10px"><span class="mute">Перша адреса</span><span style="text-align:right">' + esc(addr(first)) + (S.pos ? ' · ' + fdist(dist(S.pos, first)) : '') + '</span></div>' : '') +
+        '<div class="col" style="gap:8px">' + goalLine() + '</div>' +
+        '<a href="#all" class="hmap">' + icon('pin', 18) + 'Наносити точки на карту</a>' +
+      '</div>' +
+      /* 2. що потребує уваги — лише коли є */
+      (bN ? brigadeCard() : '') +
+      /* 3. підготовка — дві плитки */
+      '<div class="htiles">' +
+        tile('#plan', 'list', 'План', p0 ? esc(p0.villages.length + ' ' + plural(p0.villages.length, 'село', 'села', 'сіл')) + (planStats() ? ' · ' + pct(planStats().done, planStats().act) + '%' : '') : 'не задано на ' + monthName().toLowerCase(), !p0) +
+        tile('#sectors', 'streets', 'Вулиці', !village() || village() === ALL ? 'оберіть село' : sv ? sv.crew.length + ' ' + plural(sv.crew.length, 'контролер', 'контролери', 'контролерів') : 'не розподілено', village() && village() !== ALL && !sv) +
+      '</div>' +
       installCard(true) +
-      (needBackup ? '<button class="btn sec" data-act="backup">' + icon('cloud', 18) + 'Зробити резервну копію даних</button>' : '') +
+      (needBackup ? '<button class="btn sec" data-act="backup" style="height:48px">' + icon('cloud', 18) + 'Резервна копія · не робилась 7+ днів</button>' : '') +
       '</div>' + tabs('home');
     bindVillageSelect('vsel');
     startGps();
