@@ -469,15 +469,3 @@ body.simple .screen:not(.showall) .card.visit .kvs .kv:nth-child(n+4){display:no
 .tag .tico,.chip .tico{flex-shrink:0;margin-right:6px;vertical-align:middle}
 .tag{display:inline-flex;align-items:center}
 .tilebar[hidden]{display:none!important}
-
-/* кнопка фільтрів у «Усі»: не обрізається при великому шрифті */
-.mapui .between>.pill.fbtn{gap:8px;padding:0 14px}
-.fbtn .fbtn-t{flex-shrink:0}
-.fbadge{flex-shrink:0;min-width:22px;height:22px;border-radius:11px;background:#FFC21A;color:#111;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
-.fbtn .fbtn-n{margin-left:auto;color:#71717A;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;min-width:0}
-body.maponly .mapui .between>.mrow-l{max-width:100%}
-/* «Лише карта»: картка — без полів показника */
-body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .field:has(#rdg){display:none!important}
-/* «Огляд»: підписи під смугою села */
-.vleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#52525B}.vleg .dot{margin-right:4px}.vleg b{font-weight:800;color:#111}.vleg i{font-style:normal;margin-left:3px;color:#71717A}
-.vli{display:inline-flex;align-items:center;white-space:nowrap}.vleg{gap:4px 14px;font-size:14px}
