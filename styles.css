@@ -530,3 +530,4 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 #pe-ov .pe-acc .opt.on[data-v=y]{background:#FFF7E6;border-color:#F59E0B}
 #pe-ov .pe-acc .opt.on[data-v=r]{background:#FEF2F2;border-color:#DC2626}
 #pe-ov .pe-acc .opt.on[data-v=n]{background:#F4F4F5;border-color:#71717A}
+#pe-ov .pe-lab{font-size:17px;font-weight:800;color:#111;text-transform:none;letter-spacing:0;padding:10px 6px 2px;margin-bottom:-2px}
