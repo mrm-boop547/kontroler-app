@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.32.2';
+  var VERSION = '0.32.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -1526,15 +1526,15 @@
     var pin = extra.pin || 0;
     var ov = document.createElement('div'); ov.id = 'picker'; ov.className = 'pk-ov';
     ov.innerHTML = '<div class="pk-sheet" role="dialog" aria-label="' + esc(title) + '"><div class="pk-grip"></div>' +
-      '<div class="between" style="padding:0 4px;gap:8px"><div class="h2" style="flex-shrink:0' + (extra.search ? ';display:none' : '') + '">' + esc(title) + '</div>' +
-      (extra.search ? '<label class="pk-search">' + icon('search', 18) + '<input id="pk-q" type="search" placeholder="' + esc(extra.search) + '" autocomplete="off" autocapitalize="sentences"></label>' : '') +
-      '<div class="row" style="gap:8px">' + (extra.btn ? '<button class="chip" data-pk="btn" style="height:40px;padding:0 14px;background:#111;color:#fff;border-radius:20px">' + icon('plus', 16, 2.6) + esc(extra.btn.l) + '</button>' : '') +
+      '<div class="between" style="padding:0 4px;gap:8px"><div class="h2 pk-title" style="flex-shrink:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' + (extra.search && !extra.searchBtn ? ';display:none' : '') + '">' + esc(title) + '</div>' +
+      (extra.search ? '<label class="pk-search"' + (extra.searchBtn ? ' hidden' : '') + '>' + icon('search', 18) + '<input id="pk-q" type="search" placeholder="' + esc(extra.search) + '" autocomplete="off" autocapitalize="sentences"></label>' : '') +
+      '<div class="row" style="gap:8px">' + (extra.searchBtn ? '<button class="iconbtn pk-sbtn" data-pk="sbtn" aria-label="Пошук">' + icon('search', 20, 2.4) + '</button>' : '') + (extra.btn ? '<button class="chip" data-pk="btn" style="height:40px;padding:0 14px;background:#111;color:#fff;border-radius:20px">' + icon('plus', 16, 2.6) + esc(extra.btn.l) + '</button>' : '') +
       '<button class="iconbtn" data-pk="close" aria-label="Закрити" style="box-shadow:none;background:#F1F1F3;width:40px;height:40px">' + icon('close', 18, 2.4) + '</button></div></div>' +
       (pin ? '<div class="col" style="gap:6px">' + opts.slice(0, pin).map(row).join('') + '</div>' : '') +
       '<div class="pk-list">' + opts.slice(pin).map(function (o, i) { return row(o, i + pin); }).join('') + '</div></div>';
     if (extra.search) setTimeout(function () {
       var q = ov.querySelector('#pk-q'); if (!q) return;
-      if (extra.focus !== false) q.focus();
+      if (extra.focus !== false && !extra.searchBtn) q.focus();
       q.oninput = function () {
         var t = q.value.trim().toLowerCase(), list = ov.querySelector('.pk-list'), shown = 0;
         ov.querySelectorAll('.pk-head').forEach(function (h) { h.style.display = t ? 'none' : ''; });
@@ -1552,6 +1552,8 @@
       var b = e.target.closest('[data-pk]');
       if (e.target === ov || (b && b.getAttribute('data-pk') === 'close')) return closeSheet();
       if (b && b.getAttribute('data-pk') === 'btn') { closeSheet(); return onPick(extra.btn.v); }
+      /* пошук за кнопкою: ховаємо заголовок, показуємо поле і ставимо курсор */
+      if (b && b.getAttribute('data-pk') === 'sbtn') { ov.querySelector('.pk-title').style.display = 'none'; b.style.display = 'none'; var lb = ov.querySelector('.pk-search'); lb.hidden = false; lb.querySelector('input').focus(); return; }
       if (b) { var o = opts[+b.getAttribute('data-pk')]; closeSheet(); onPick(typeof o === 'string' ? o : o.v); }
     });
     document.body.appendChild(ov);
@@ -2988,7 +2990,9 @@
     var c = { lat: med(ps.map(function (p) { return p.lat; })), lon: med(ps.map(function (p) { return p.lon; })) };
     var rings = ((S.meta.satGeo || {})[v] || {}).rings || [];
     var inPoly = function (p) { var inn = false; rings.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var yi = r[i][1], yj = r[j][1], xi = r[i][0], xj = r[j][0]; if ((yi > p.lat) !== (yj > p.lat) && p.lon < (xj - xi) * (p.lat - yi) / (yj - yi) + xi) inn = !inn; } }); return inn; };
-    var out = {}; ps.forEach(function (p) { if (rings.length ? !inPoly(p) && dist(p, c) > 1000 : dist(p, c) > 3000) out[p.id] = 1; });
+    /* без межі поріг залежить від розміру села: місто (Здолбунів) ширше за село — не позначаємо його окраїни */
+    var ds = ps.map(function (p) { return dist(p, c); }).sort(function (x, y) { return x - y; }), thr = Math.max(3000, ds[Math.floor(ds.length * 0.75)] * 2.5);
+    var out = {}; ps.forEach(function (p) { if (rings.length ? !inPoly(p) && dist(p, c) > 1000 : dist(p, c) > thr) out[p.id] = 1; });
     return out;
   }
   function pickStreet() {
@@ -3001,7 +3005,7 @@
     var ok = names.filter(function (n) { return (fc[n] || 0) < cnt[n]; }), bad = names.filter(function (n) { return (fc[n] || 0) === cnt[n]; });
     var L = streetSel();
     openSheet('Вулиця · ' + v, [{ v: '', l: 'Усі вулиці', sub: 'показати все село' }].concat(letterHeads(ok.map(mk)),
-      bad.map(function (n, i) { var o = mk(n); if (!i) o.head = 'Схоже, з іншого села: перевірте, де стоять точки'; return o; })), L && L.length === 1 ? L[0] : '', setStreet);
+      bad.map(function (n, i) { var o = mk(n); if (!i) o.head = 'Схоже, з іншого села: перевірте, де стоять точки'; return o; })), L && L.length === 1 ? L[0] : '', setStreet, { search: 'Частина назви вулиці', searchBtn: true });
   }
   function allF() { return S.meta.allF || { st: [], cy: [] }; }
   var vbCache = {};

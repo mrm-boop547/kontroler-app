@@ -535,3 +535,5 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .strpill-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .strpill.on{background:#111;color:#fff}
 .strx{width:40px;height:40px;padding:0;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.pk-sbtn{width:40px;height:40px;box-shadow:none;background:#111;color:#4ADE80}
+.pk-search[hidden]{display:none!important}
