@@ -537,3 +537,18 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .strx{width:40px;height:40px;padding:0;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 .pk-sbtn{width:40px;height:40px;box-shadow:none;background:#111;color:#4ADE80}
 .pk-search[hidden]{display:none!important}
+/* простий режим v2 */
+.sh-today{display:flex;align-items:center;gap:12px}.sh-today>b{font-size:40px;line-height:1;font-weight:800}.sh-today span{display:flex;flex-direction:column;font-size:16px;font-weight:700;line-height:1.25}.sh-today small{font-size:13px;color:#71717A;font-weight:600}
+.sh-mid{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border-radius:20px;border:2px solid #111;background:#fff;color:#111;font:inherit;text-align:left;cursor:pointer;min-height:92px}
+.sh-mid b{font-size:17px}.sh-mid small{font-size:13px;color:#71717A;font-weight:600}.sh-mid small.okc{color:#15803D}
+.sm-here{gap:8px}.sm-here .sh-go{height:68px;font-size:20px;gap:10px}
+.satln.quiet{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.94);border-radius:14px;padding:8px 12px;font-size:13px;font-weight:700;color:#3F3F46;box-shadow:0 6px 20px rgba(0,0,0,.08);max-width:100%}
+.qa-ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;align-items:flex-end}
+.qa-sheet{background:#fff;width:100%;border-radius:28px 28px 0 0;padding:20px 16px calc(20px + var(--safe-b));display:flex;flex-direction:column;gap:12px;max-height:92vh;overflow:auto}
+.qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.qa-st{display:flex;align-items:center;gap:10px;min-height:68px;padding:0 14px;border-radius:18px;border:2.5px solid #E4E4E7;background:#fff;font:inherit;font-size:17px;color:#111;text-align:left;cursor:pointer}
+.qa-st .dot{width:16px;height:16px}
+.qa-st.on[data-v=g]{background:#ECFDF3;border-color:#16A34A}.qa-st.on[data-v=y]{background:#FFF7E6;border-color:#F59E0B}.qa-st.on[data-v=r]{background:#FEF2F2;border-color:#DC2626}.qa-st.on[data-v=n]{background:#F4F4F5;border-color:#71717A}
+.qa-save{height:64px;font-size:19px}
+.sm-adv{background:#fff;border-radius:24px;padding:16px}.sm-adv summary{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;color:#52525B;cursor:pointer;list-style:none}.sm-adv summary::-webkit-details-marker{display:none}
+body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
