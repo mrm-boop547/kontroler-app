@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.32.3';
+  var VERSION = '0.33.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2255,7 +2255,8 @@
       if (mapMode !== 'route' && mapMode !== 'all') return;
       if (S.bulk) { S.bulk.c = { lat: e.lngLat.lat, lon: e.lngLat.lng }; bulkDraw(); return; }
       var x = e.point.x, y = e.point.y;
-      var hit = map.getLayer('pts') ? map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: ['pts'] }) : [];
+      var hl = ['pts', 'pts-pin'].filter(function (l) { return map.getLayer(l); });
+      var hit = hl.length ? map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: hl }) : [];
       if (S.adding) { startAdd(e.lngLat, e.point); return; }
       if (hit.length) { selPoint(hit[0].properties.id); return; }
       if (allOpen()) { setMeta('allMin', true); renderAll.fitNext = false; render(); return; }
@@ -2309,8 +2310,35 @@
       catch (x) { try { map.setStyle(MAP_STYLE('sat')); } catch (y) {} }
     }, delay || 300);
   }
+  /* наближено (з цього масштабу) точки — шпильки з номером будинку */
+  var PIN_Z = 17;
+  function pinImg(id) {
+    var sel = id.indexOf('pinS-') === 0, col = id.slice(sel ? 5 : 4), n = col.toUpperCase() === '#FFFFFF';
+    var W = 102, H = 132, c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d');
+    g.beginPath(); g.arc(51, 48, 42, Math.PI * 0.80, Math.PI * 0.20); g.quadraticCurveTo(66, 92, 51, 127); g.quadraticCurveTo(36, 92, 51 - 42 * Math.cos(Math.PI * 0.2), 48 + 42 * Math.sin(Math.PI * 0.2)); g.closePath();
+    g.fillStyle = col; g.fill(); g.lineWidth = sel ? 9 : 7; g.strokeStyle = sel ? '#111111' : n ? '#A1A1AA' : '#FFFFFF'; g.stroke();
+    map.addImage(id, g.getImageData(0, 0, W, H), { pixelRatio: 3 });
+  }
+  function badgeImgs() {
+    var mkb = function (name, bg, draw) {
+      if (map.hasImage(name)) return; var c = document.createElement('canvas'); c.width = c.height = 54; var g = c.getContext('2d');
+      g.beginPath(); g.arc(27, 27, 23, 0, Math.PI * 2); g.fillStyle = bg; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+      g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; draw(g);
+      map.addImage(name, g.getImageData(0, 0, 54, 54), { pixelRatio: 3 });
+    };
+    var bang = function (g) { g.lineWidth = 5; g.beginPath(); g.moveTo(27, 15); g.lineTo(27, 30); g.stroke(); g.beginPath(); g.arc(27, 38, 2.8, 0, Math.PI * 2); g.fill(); };
+    mkb('b-bad', '#DC2626', bang);
+    mkb('b-ruin', '#DC2626', function (g) { g.lineWidth = 3.5; g.beginPath(); g.moveTo(27, 13); g.lineTo(40, 37); g.lineTo(14, 37); g.closePath(); g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.moveTo(27, 21); g.lineTo(27, 28); g.stroke(); g.beginPath(); g.arc(27, 32.5, 1.8, 0, Math.PI * 2); g.fill(); });
+    mkb('b-dog', '#DC2626', function (g) { g.beginPath(); g.ellipse(27, 32, 7.5, 6.3, 0, 0, Math.PI * 2); g.fill(); [[17.5, 23.5, 3], [23, 17.5, 3.1], [31, 17.5, 3.1], [36.5, 23.5, 3]].forEach(function (t) { g.beginPath(); g.arc(t[0], t[1], t[2], 0, Math.PI * 2); g.fill(); }); });
+    mkb('b-cam', '#DC2626', function (g) { g.beginPath(); g.roundRect ? g.roundRect(14, 19, 26, 18, 4) : g.rect(14, 19, 26, 18); g.fill(); g.beginPath(); g.rect(22, 15, 10, 5); g.fill(); g.beginPath(); g.arc(27, 28, 5, 0, Math.PI * 2); g.fillStyle = '#DC2626'; g.fill(); });
+    mkb('b-bio', '#B91C1C', function (g) { g.lineWidth = 3; [[27, 20], [21, 31], [33, 31]].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 6.5, 0, Math.PI * 2); g.stroke(); }); });
+    mkb('b-off', '#111111', function (g) { g.lineWidth = 4; g.beginPath(); g.arc(27, 29, 9, -Math.PI * 0.3, Math.PI * 1.3); g.stroke(); g.beginPath(); g.moveTo(27, 15); g.lineTo(27, 26); g.stroke(); });
+  }
   function addLayers() {
     mapReady = true;
+    badgeImgs();
+    if (!addLayers.hooked) { addLayers.hooked = map; } 
+    if (addLayers.hooked !== map || !map.__pinHook) { map.__pinHook = true; addLayers.hooked = map; map.on('styleimagemissing', function (e) { if (e.id && /^pinS?-/.test(e.id) && !map.hasImage(e.id)) pinImg(e.id); }); }
     if (!map.getSource('route')) {
       map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2323,7 +2351,7 @@
     map.addLayer({ id: 'vbound', type: 'line', source: 'vbound', layout: { 'line-join': 'round' }, paint: { 'line-color': '#DC2626', 'line-width': 2.2, 'line-dasharray': [5, 2, 1, 2] } });
     map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#FFFFFF', 'line-width': 7 } });
     map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#111111', 'line-width': 3.5 } });
-    map.addLayer({ id: 'pts', type: 'circle', source: 'pts', paint: {
+    map.addLayer({ id: 'pts', type: 'circle', source: 'pts', maxzoom: PIN_Z, paint: {
       'circle-radius': ['case', ['has', 'vr'], 0, ['==', ['get', 'sel'], true], 14, ['>', ['get', 'num'], 0], 10, 6],
       /* коло — ще не був; відвідані малює шар pts-v квадратами, коло під ними ховаємо */
       'circle-color': ['case', ['has', 'col'], ['get', 'col'], ['==', ['get', 'jur'], true], '#7C3AED', ['match', ['get', 'st'], 'g', '#16A34A', 'y', '#F59E0B', 'r', '#DC2626', '#FFFFFF']],
@@ -2345,17 +2373,11 @@
       og.beginPath(); og.arc(16.5, 16.5, 14, 0, Math.PI * 2); og.fillStyle = '#111'; og.fill(); og.lineWidth = 3; og.strokeStyle = '#fff'; og.stroke();
       og.strokeStyle = '#fff'; og.lineWidth = 3.5; og.lineCap = 'round'; og.beginPath(); og.arc(16.5, 17.5, 6.5, -Math.PI * 0.3, Math.PI * 1.3); og.stroke(); og.beginPath(); og.moveTo(16.5, 8); og.lineTo(16.5, 15); og.stroke();
       map.addImage('v-off', og.getImageData(0, 0, 33, 33), { pixelRatio: 3 }); }
-    map.addLayer({ id: 'pts-off', type: 'symbol', source: 'pts', filter: ['==', ['get', 'off'], true], layout: {
-      'icon-image': 'v-off', 'icon-offset': [11, -11], 'icon-size': ['case', ['==', ['get', 'sel'], true], 1.9, 1.5], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-      paint: { 'icon-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1] } });
     /* аварійний будинок: червоний трикутник «!» зліва над точкою (значок відключення — справа) */
     if (!map.hasImage('v-ruin')) { var rc = document.createElement('canvas'); rc.width = rc.height = 36; var rg = rc.getContext('2d');
       rg.lineJoin = 'round'; rg.beginPath(); rg.moveTo(18, 3); rg.lineTo(33.5, 31); rg.lineTo(2.5, 31); rg.closePath(); rg.fillStyle = '#DC2626'; rg.fill(); rg.lineWidth = 3; rg.strokeStyle = '#fff'; rg.stroke();
       rg.strokeStyle = '#fff'; rg.lineWidth = 3.5; rg.lineCap = 'round'; rg.beginPath(); rg.moveTo(18, 12); rg.lineTo(18, 20); rg.stroke(); rg.beginPath(); rg.arc(18, 25.5, 1.8, 0, Math.PI * 2); rg.fillStyle = '#fff'; rg.fill();
       map.addImage('v-ruin', rg.getImageData(0, 0, 36, 36), { pixelRatio: 3 }); }
-    map.addLayer({ id: 'pts-ruin', type: 'symbol', source: 'pts', filter: ['==', ['get', 'ruin'], true], layout: {
-      'icon-image': 'v-ruin', 'icon-offset': [-11, -11], 'icon-size': ['case', ['==', ['get', 'sel'], true], 1.9, 1.5], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-      paint: { 'icon-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1] } });
     /* небезпека ліворуч від точки, на рівні точки (не налазить на підпис адреси знизу), жовта:
        трикутник «!» — неадекватний споживач, лапа — собака, камера — камера */
     var yel = function (name, draw) {
@@ -2380,9 +2402,33 @@
       g.beginPath(); g.moveTo(10, 13); g.lineTo(14, 13); g.lineTo(15.5, 10.5); g.lineTo(20.5, 10.5); g.lineTo(22, 13); g.lineTo(26, 13); g.quadraticCurveTo(28, 13, 28, 15); g.lineTo(28, 24); g.quadraticCurveTo(28, 26, 26, 26); g.lineTo(10, 26); g.quadraticCurveTo(8, 26, 8, 24); g.lineTo(8, 15); g.quadraticCurveTo(8, 13, 10, 13); g.closePath(); g.fill();
       g.beginPath(); g.arc(18, 19.3, 4.2, 0, Math.PI * 2); g.fillStyle = '#F59E0B'; g.fill(); g.beginPath(); g.arc(18, 19.3, 2.2, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
     });
-    map.addLayer({ id: 'pts-dng', type: 'symbol', source: 'pts', filter: ['has', 'dng'], layout: {
-      'icon-image': ['match', ['get', 'dng'], 'bio', 'v-bio', 'bad', 'v-bad', 'dog', 'v-dog', 'v-cam'], 'icon-offset': [-18, 4], 'icon-size': ['case', ['==', ['get', 'sel'], true], 1.7, 1.35], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
-      paint: { 'icon-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1] } });
+    /* ВІДДАЛЕНО: мала точка + крапка-позначка (червона — небезпека, чорна — відключено), без значків, що налазять */
+    map.addLayer({ id: 'pts-flag', type: 'circle', source: 'pts', maxzoom: PIN_Z, filter: ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]], paint: {
+      'circle-radius': 4, 'circle-color': '#DC2626', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-translate': [6, -6],
+      'circle-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1], 'circle-stroke-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, 1] } });
+    map.addLayer({ id: 'pts-flag-off', type: 'circle', source: 'pts', maxzoom: PIN_Z, filter: ['==', ['get', 'off'], true], paint: {
+      'circle-radius': 4, 'circle-color': '#111', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-translate': [-6, -6],
+      'circle-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1], 'circle-stroke-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, 1] } });
+    /* БЛИЗЬКО: шпилька кольору доступу з номером будинку, вістря — на будинок. Картинку шпильки малюємо під колір (pinImg) */
+    var PIN_COL = ['case', ['has', 'col'], ['get', 'col'], ['==', ['get', 'jur'], true], '#7C3AED', ['match', ['get', 'st'], 'g', '#16A34A', 'y', '#F59E0B', 'r', '#DC2626', '#FFFFFF']];
+    var OPA = ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1];
+    map.addLayer({ id: 'pts-pin', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['!', ['has', 'vr']], layout: {
+      'icon-image': ['concat', ['case', ['==', ['get', 'sel'], true], 'pinS-', 'pin-'], PIN_COL], 'icon-anchor': 'bottom', 'icon-size': ['case', ['==', ['get', 'sel'], true], 1.5, 1.2],
+      'icon-allow-overlap': true, 'icon-ignore-placement': true,
+      'symbol-sort-key': ['case', ['==', ['get', 'sel'], true], 2, ['==', ['get', 'dim'], true], 0, 1],
+      'text-field': ['get', 'h'], 'text-font': ['Noto Sans Bold'],
+      'text-size': ['case', ['>', ['length', ['get', 'h']], 4], 10, ['>', ['length', ['get', 'h']], 2], 12, 14],
+      'text-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [0, -2.55]], ['literal', [0, -2.05]]], 'text-anchor': 'center',
+      'text-allow-overlap': true, 'text-ignore-placement': true, 'text-optional': true, 'text-max-width': 4 },
+      paint: { 'icon-opacity': OPA, 'text-opacity': OPA, 'text-color': ['case', ['==', ['get', 'st'], 'n'], '#52525B', '#FFFFFF'] } });
+    /* значок мітки на голівці шпильки: праворуч — небезпека (червоний), ліворуч — відключено (чорний) */
+    map.addLayer({ id: 'pts-badge', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]]], layout: {
+      'icon-image': ['case', ['==', ['get', 'ruin'], true], 'b-ruin', ['match', ['get', 'dng'], 'bio', 'b-bio', 'bad', 'b-bad', 'dog', 'b-dog', 'b-cam']],
+      'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [20, -56]], ['literal', [16, -45]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      paint: { 'icon-opacity': OPA } });
+    map.addLayer({ id: 'pts-badge-off', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['==', ['get', 'off'], true]], layout: {
+      'icon-image': 'b-off', 'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [-20, -56]], ['literal', [-16, -45]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      paint: { 'icon-opacity': OPA } });
     mk('v-ok', '#2563EB', '#2563EB', true);
     mk('v-no', '#FFFFFF', '#2563EB', false);
     map.addLayer({ id: 'pts-v', type: 'symbol', source: 'pts', filter: ['has', 'vr'], layout: {
@@ -2390,7 +2436,7 @@
       'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1] } });
     /* підписи адрес — окреме джерело: якщо шрифти не завантажились без інтернету, точки все одно видно */
-    map.addLayer({ id: 'lbl', type: 'symbol', source: 'lbl', minzoom: 16, layout: {
+    map.addLayer({ id: 'lbl', type: 'symbol', source: 'lbl', minzoom: 16, maxzoom: PIN_Z, layout: {
       'text-field': ['step', ['zoom'], ['get', 'h'], 17.6, ['get', 'a']], 'text-font': ['Noto Sans Bold'], 'text-size': 11,
       'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
       paint: { 'text-color': '#111111', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.6 } });
@@ -2463,7 +2509,7 @@
       var g = { type: 'Point', coordinates: [p.lon, p.lat] };
       var cvv = vstate(p); if (cvv && mapMode === 'route' && !S.filter) dim = false; /* відвідані не гасимо: видно, де вже був */
       var fa = !!TT && !TT[p.id] && p.id !== S.sel && !num;
-      var pr = { fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
+      var pr = { h: String(p.house || ''), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
       var dg0 = isDanger(p); if (dg0) pr.dng = dg0;
       var vs0 = vstate(p); if (vs0) pr.vr = vs0;
       feats.push({ type: 'Feature', geometry: g, properties: pr });
