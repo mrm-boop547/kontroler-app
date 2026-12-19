@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.34.0';
+  var VERSION = '0.34.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -383,7 +383,7 @@
     toast('Позначено як різні точки'); render();
   }
   /* спільні налаштування дільниці (план, номери маршрутів, кількість абонентів, контролерів): синхронізуються між телефонами, перемагає новіша зміна */
-  var SHARED = ['plan', 'routeNo', 'vTotals', 'totalSubs', 'crewN'];
+  var SHARED = ['plan', 'routeNo', 'vTotals', 'totalSubs', 'crewN', 'satGeo'];
   function shareSet(k, v) { var ts = Object.assign({}, S.meta.sharedTs || {}); ts[k] = Date.now(); return Promise.all([setMeta(k, v), setMeta('sharedTs', ts)]).then(function () { scheduleSync(); }); }
   /* аварійний будинок: ніхто не живе, може завалитись і обірвати проводи. Час позначки потрібен бригаді (нова задача),
      статус одразу «Не живуть» */
@@ -1362,6 +1362,58 @@
       });
     });
   }
+  /* МЕЖІ ВСІХ СІЛ одним запитом: беремо з OSM усі межі населених пунктів у прямокутнику дільниці
+     і зіставляємо за назвою (а не «в яку межу потрапляє середина точок» — так знаходимо й села, де частина точок записана не туди).
+     Знайдене зберігається спільно (satGeo у SHARED) — колеги отримують межі через синхронізацію */
+  function normName(n) { return String(n || '').toLowerCase().replace(/[’ʼ`´]/g, "'").replace(/ё/g, 'е').replace(/\s*\(.*\)\s*$/, '').replace(/^(село|селище|смт|місто|м\.|с\.)\s+/, '').replace(/\s+/g, ' ').trim(); }
+  function fetchAllBounds(force) {
+    if (!navigator.onLine) return Promise.resolve(null);
+    var vs = villages().map(function (x) { return x.name; }).filter(function (v) { return v !== 'Без села' && v !== ALL; });
+    var have = S.meta.satGeo || {}, need = vs.filter(function (v) { return force || !have[v]; });
+    if (!need.length) return Promise.resolve({ found: 0, missing: [] });
+    var a = 90, b = -90, c = 180, d = -180; S.points.forEach(function (p) { if (need.indexOf(p.village) < 0) return; a = Math.min(a, p.lat); b = Math.max(b, p.lat); c = Math.min(c, p.lon); d = Math.max(d, p.lon); });
+    if (a > b) return Promise.resolve({ found: 0, missing: need });
+    a -= 0.04; b += 0.04; c -= 0.06; d += 0.06;
+    var bb = '(' + a.toFixed(4) + ',' + c.toFixed(4) + ',' + b.toFixed(4) + ',' + d.toFixed(4) + ')';
+    var PL = '["place"~"^(city|town|village|hamlet|suburb|isolated_dwelling|neighbourhood)$"]';
+    var q = '[out:json][timeout:120];(relation["boundary"="administrative"]["admin_level"~"^(8|9|10)$"]' + bb + ';way["boundary"="administrative"]["admin_level"~"^(8|9|10)$"]' + bb + ';relation' + PL + bb + ';way' + PL + bb + ';);out geom;';
+    var hosts = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+    var tryHost = function (i) { return fetchJ(hosts[i] + '?data=' + encodeURIComponent(q), 120000).catch(function (e) { if (i + 1 < hosts.length) return tryHost(i + 1); throw e; }); };
+    return tryHost(0).then(function (o) {
+      /* полігони з назвами */
+      var polys = (o && o.elements || []).map(function (e) {
+        var t = e.tags || {}, names = [t['name:uk'], t.name, t.official_name, t.old_name, t['name:ru']].filter(Boolean).map(normName);
+        var ws = e.type === 'way' ? [(e.geometry || []).map(function (g) { return [g.lon, g.lat]; })] : (e.members || []).filter(function (m) { return m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry; }).map(function (m) { return m.geometry.map(function (g) { return [g.lon, g.lat]; }); });
+        var rings = joinWays(ws).filter(function (r) { return r.length > 3; }), area = 0;
+        rings.forEach(function (r) { var a2 = 0; for (var i = 0, j = r.length - 1; i < r.length; j = i++) a2 += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); area += Math.abs(a2); });
+        return { names: names, rings: rings, area: area };
+      }).filter(function (x) { return x.names.length && x.rings.length; });
+      var inside = function (rings, p) { var inn = false; rings.forEach(function (r) { for (var i = 0, j = r.length - 1; i < r.length; j = i++) { var yi = r[i][1], yj = r[j][1], xi = r[i][0], xj = r[j][0]; if ((yi > p.lat) !== (yj > p.lat) && p.lon < (xj - xi) * (p.lat - yi) / (yj - yi) + xi) inn = !inn; } }); return inn; };
+      var m = Object.assign({}, S.meta.satGeo || {}), found = 0, missing = [];
+      need.forEach(function (v) {
+        var nv = normName(v), ps = villagePoints(v);
+        var cand = polys.filter(function (x) { return x.names.indexOf(nv) >= 0; });
+        if (!cand.length) { missing.push(v); return; }
+        /* однакові назви (два села з однією назвою) — беремо ту межу, в яку потрапляє більше точок; рівно — меншу за площею */
+        cand.forEach(function (x) { x.hit = ps.filter(function (p) { return inside(x.rings, p); }).length; });
+        cand.sort(function (x, y) { return y.hit - x.hit || x.area - y.area; });
+        var best = cand[0];
+        if (!best.hit && ps.length) { var med = function (arr) { arr = arr.slice().sort(function (x, y) { return x - y; }); return arr[arr.length >> 1]; }, cc = { lat: med(ps.map(function (p) { return p.lat; })), lon: med(ps.map(function (p) { return p.lon; })) }, r0 = best.rings[0][0]; if (dist(cc, { lat: r0[1], lon: r0[0] }) > 15000) { missing.push(v); return; } }
+        m[v] = { rings: best.rings.map(function (r) { return r.map(rnd5); }), ts: Date.now(), src: 'osm-all' }; found++;
+      });
+      var md = Object.assign({}, S.meta.boundMiss || {}); missing.forEach(function (v) { md[v] = Date.now(); }); Object.keys(m).forEach(function (v) { delete md[v]; });
+      return Promise.all([found ? shareSet('satGeo', m) : null, setMeta('boundMiss', md)]).then(function () { return { found: found, missing: missing }; });
+    });
+  }
+  function boundsRow() {
+    var vs = villages().map(function (x) { return x.name; }).filter(function (v) { return v !== 'Без села'; }), g = S.meta.satGeo || {};
+    var ok = vs.filter(function (v) { return g[v]; }), miss = vs.filter(function (v) { return !g[v]; });
+    return '<div class="prow2" style="align-items:flex-start"><span class="prow2-ic">' + icon('village', 20) + '</span><span class="col" style="flex:1;min-width:0;gap:6px">' +
+      '<b>Межі сіл</b><span class="small" style="font-weight:700;color:' + (miss.length ? '#B45309' : '#15803D') + '">знайдено ' + ok.length + ' з ' + vs.length + '</span>' +
+      (miss.length ? '<span class="small mute" style="line-height:1.4">Без межі: ' + miss.map(esc).join(', ') + '</span>' : '') +
+      '<span class="small" id="bnd-st" style="font-weight:700"></span>' +
+      '<span class="row" style="gap:8px;flex-wrap:wrap"><button class="chip pchip dark" data-act="boundsAll">' + icon('cloud', 15) + (miss.length ? 'Знайти межі всіх сіл' : 'Оновити межі') + '</button></span></span></div>';
+  }
   /* які тайли зберегти: з межами села — все село + запас довкола; без меж — навколо точок.
      z13–14 — прямокутник, z15–16 — +1 км, z17 — +500 м, z18 — село +300 м (від точок +200 м).
      z19 не беремо: у селах Esri на z19 дає грубіший знімок, ніж на z18 (див. maxzoom у mapstyle.js) */
@@ -1452,7 +1504,7 @@
       '<span class="row" style="gap:8px;flex-wrap:wrap">' +
         (v ? '<button class="chip pchip dark" data-act="satGet">' + icon('cloud', 15) + (m[v] ? 'Оновити ' : '') + esc(v) + (m[v] ? '' : ' · ≈' + Math.max(1, Math.round(est * 25 / 1024)) + ' МБ') + '</button>' : '') +
         '<button class="chip pchip" data-act="satPick">' + icon('plus', 14, 2.6) + (v ? 'Інше село' : 'Вибрати село') + '</button></span>' +
-      '</span></div>';
+      '</span></div>' + boundsRow();
   }
 
   /* ---------- офлайн-карта: векторні тайли всієї дільниці (OpenFreeMap дає їх до z14, далі карта збільшує сама) ---------- */
@@ -2492,6 +2544,7 @@
     var fs = g && g.rings ? g.rings.map(function (r) { return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.concat([r[0]]) } }; }) : [];
     map.getSource('vbound').setData({ type: 'FeatureCollection', features: fs });
     /* межі ще немає на телефоні — один раз за сеанс пробуємо завантажити (потрібен інтернет) */
+    if (!g && v && v !== ALL && !vbTried.__all && navigator.onLine) { vbTried.__all = 1; vbTried[v] = 1; fetchAllBounds(false).then(function () { if ((S.meta.satGeo || {})[v]) { if (village() === v) drawBound(); } else satGeo(v).then(function (r) { if (r && village() === v) drawBound(); }); }).catch(function () { satGeo(v).then(function (r) { if (r && village() === v) drawBound(); }); }); return; }
     if (!g && v && v !== ALL && !vbTried[v] && navigator.onLine) { vbTried[v] = 1; satGeo(v).then(function (r) { if (r && village() === v) drawBound(); else if (!r && village() === v) toast('Межі села «' + v + '» на карті OpenStreetMap не знайдено'); }); }
   }
   /* коротка назва вулиці для підпису на карті: «Олександра Довженка» → «Довженка» (провулки й номерні лишаємо як є) */
@@ -4430,6 +4483,9 @@
       case 'installHide': setMeta('installHide', true).then(render); break;
       case 'keepAwake': setMeta('keepAwake', S.meta.keepAwake === false).then(function () { syncWake(); var y = window.scrollY; render(); window.scrollTo(0, y); }); break;
       case 'here': hereAct(); break;
+      case 'boundsAll': (function () { var st = $('#bnd-st'); if (st) st.textContent = 'Шукаю межі в OpenStreetMap… до 1–2 хв'; var force = !Object.keys(S.meta.satGeo || {}).length ? false : !villages().some(function (x) { return x.name !== 'Без села' && !(S.meta.satGeo || {})[x.name]; });
+        fetchAllBounds(force).then(function (r) { if (!r) { toast('Потрібен інтернет'); if (st) st.textContent = ''; return; } toast('Межі: знайдено ' + r.found + (r.missing.length ? ', немає в OSM: ' + r.missing.length : '')); var y = window.scrollY; render(); window.scrollTo(0, y); drawBound && drawBound(); })
+          .catch(function () { if (st) st.textContent = 'OpenStreetMap не відповів, спробуйте пізніше'; }); })(); break;
       case 'simpleBrowse': S.simpleRoute = false; S.sel = null; S.route = null; renderMap.fitNext = true; if ((location.hash || '') === '#map') render(); else go('#map'); break;
       case 'simpleRoute': S.simpleRoute = true; S.sel = null; S.route = null; renderMap.fitNext = true; if ((location.hash || '') === '#map') render(); else go('#map'); break;
       case 'simpleEnd': S.simpleRoute = false; S.sel = null; S.route = null; render(); break;
