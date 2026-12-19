@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.33.2';
+  var VERSION = '0.33.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2324,10 +2324,10 @@
   }
   function badgeImgs() {
     var mkb = function (name, bg, draw) {
-      if (map.hasImage(name)) return; var c = document.createElement('canvas'); c.width = c.height = 54; var g = c.getContext('2d'); g.scale(54 / 66, 54 / 66); g.translate(6, 6);
+      if (map.hasImage(name)) return; var c = document.createElement('canvas'); c.width = c.height = 72; var g = c.getContext('2d'); g.scale(72 / 66, 72 / 66); g.translate(6, 6);
       g.beginPath(); g.arc(27, 27, 27, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(27, 27, 21, 0, Math.PI * 2); g.fillStyle = bg; g.fill();
       g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round'; draw(g);
-      map.addImage(name, g.getImageData(0, 0, 54, 54), { pixelRatio: 3 });
+      map.addImage(name, g.getImageData(0, 0, 72, 72), { pixelRatio: 3 });
     };
     var bang = function (g) { g.lineWidth = 5; g.beginPath(); g.moveTo(27, 15); g.lineTo(27, 30); g.stroke(); g.beginPath(); g.arc(27, 38, 2.8, 0, Math.PI * 2); g.fill(); };
     mkb('b-bad', '#DC2626', bang);
@@ -2428,13 +2428,13 @@
     map.addLayer({ id: 'pts-street', type: 'symbol', source: 'pts', minzoom: PIN_Z + 0.5, filter: ['all', ['!', ['has', 'vr']], ['!=', ['get', 's'], ''], ['!=', ['get', 'dim'], true]], layout: {
       'text-field': ['get', 's'], 'text-font': ['Noto Sans Bold'], 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-max-width': 10, 'text-optional': true, 'text-padding': 1 },
       paint: { 'text-color': '#111111', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.8, 'text-opacity': ['case', ['==', ['get', 'fa'], true], 0.35, 1] } });
-    /* значок мітки на голівці шпильки: праворуч — небезпека (червоний), ліворуч — відключено (чорний) */
+    /* значок мітки торкається голівки шпильки зовні (під 45°): праворуч — небезпека (червоний), ліворуч — відключено (чорний) */
     map.addLayer({ id: 'pts-badge', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]]], layout: {
       'icon-image': ['case', ['==', ['get', 'ruin'], true], 'b-ruin', ['match', ['get', 'dng'], 'bio', 'b-bio', 'bad', 'b-bad', 'dog', 'b-dog', 'b-cam']],
-      'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [14, -39]], ['literal', [12, -33]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [18.5, -44.5]], ['literal', [16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': OPA } });
     map.addLayer({ id: 'pts-badge-off', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['==', ['get', 'off'], true]], layout: {
-      'icon-image': 'b-off', 'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [-14, -39]], ['literal', [-12, -33]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+      'icon-image': 'b-off', 'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [-18.5, -44.5]], ['literal', [-16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': OPA } });
     mk('v-ok', '#2563EB', '#2563EB', true);
     mk('v-no', '#FFFFFF', '#2563EB', false);
