@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.36.4';
+  var VERSION = '0.37.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -152,7 +152,7 @@
   function icon(name, size, sw) {
     size = size || 20; sw = sw || 2.2;
     var P = {
-      back: '<path d="M15 18l-6-6 6-6"/>', paw: '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 12c-3 0-5.5 3.5-5.5 5.5 0 1.5 1.2 2.5 2.7 2.5 1 0 1.8-.6 2.8-.6s1.8.6 2.8.6c1.5 0 2.7-1 2.7-2.5 0-2-2.5-5.5-5.5-5.5z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', bio: '<circle cx="12" cy="7.6" r="4.4"/><circle cx="7.6" cy="15.2" r="4.4"/><circle cx="16.4" cy="15.2" r="4.4"/><circle cx="12" cy="12.7" r="1.4"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', case: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', power: '<path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/><path d="M3 3l18 18"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      back: '<path d="M15 18l-6-6 6-6"/>', flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>', paw: '<circle cx="6" cy="10" r="1.8"/><circle cx="10" cy="6" r="1.8"/><circle cx="14" cy="6" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 12c-3 0-5.5 3.5-5.5 5.5 0 1.5 1.2 2.5 2.7 2.5 1 0 1.8-.6 2.8-.6s1.8.6 2.8.6c1.5 0 2.7-1 2.7-2.5 0-2-2.5-5.5-5.5-5.5z"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M16 3v4M8 3v4M4 11h16"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', bio: '<circle cx="12" cy="7.6" r="4.4"/><circle cx="7.6" cy="15.2" r="4.4"/><circle cx="16.4" cy="15.2" r="4.4"/><circle cx="12" cy="12.7" r="1.4"/>', cam: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', case: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', power: '<path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/><path d="M3 3l18 18"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
       db: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
       down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 18l6-6-6-6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', go: '<path d="M7 17L17 7M9 7h8v8"/>',
@@ -2220,17 +2220,45 @@
     return L;
   }
   /* графік нових точок: тиждень — 7 днів, місяць — дні місяця, 180 днів — по тижнях */
+  /* графік нових точок + підсумок, середнє, прогноз; стовпчик можна натиснути (1-й тап — цифри, 2-й — відкрити цей період) */
+  var PC = [], PCsel = -1, PCk = 'week';
   function ptsChart(k) {
     var pr = periodRange(k, RO), B = [], DAY = 864e5, d0 = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
     var now = RO && k !== 'cycle' ? new Date(pr.to - DAY) : new Date(), today0 = d0(now);
-    var add = function (from, to, lab) { B.push({ lab: lab, n: ptsIn(from, to).length }); };
-    if (k === 'week') { var WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']; for (var i = 0; i < 7; i++) { var a = d0(pr.from + i * DAY + 3 * 36e5), dw = new Date(a); add(a, a + DAY, isWorkDay(dw) ? WD[dw.getDay()] : '<span style="opacity:.45">' + WD[dw.getDay()] + '</span>'); } }
-    else if (k === 'month') { for (var t = pr.from; t < pr.to && t <= today0; t += DAY) { var t0 = d0(t + 3 * 36e5), dn = new Date(t0).getDate(); add(t0, t0 + DAY, dn === 1 || dn % 5 === 0 ? dn : ''); } }
-    else { var nW = Math.ceil(NORM() / 7); for (var w = nW - 1; w >= 0; w--) { var e = today0 + DAY - w * 7 * DAY, s0 = e - 7 * DAY; add(s0, e, (w % 6 === 0) ? dt(s0).slice(0, 5) : ''); } }
-    var mx = Math.max(5, Math.max.apply(null, B.map(function (x) { return x.n; })));
-    return '<div class="chart14" style="grid-template-columns:repeat(' + B.length + ',minmax(0,1fr));gap:' + (B.length > 20 ? 2 : 4) + 'px">' + B.map(function (x) {
-      return '<div class="c14"><div class="c14b"><span style="height:' + (x.n / mx * 100) + '%;background:#111;position:absolute;bottom:0;left:0;right:0"></span></div><span class="c14l">' + (B.length <= 7 ? '<b class="c14n">' + (x.n || '·') + '</b>' : '') + x.lab + '</span></div>';
-    }).join('') + '</div>';
+    var add = function (from, to, lab, full) { var L = ptsIn(from, to); B.push({ from: from, to: to, lab: lab, full: full, n: L.length, L: L }); };
+    if (k === 'week') { var WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']; for (var i = 0; i < 7; i++) { var a = d0(pr.from + i * DAY + 3 * 36e5), dw = new Date(a); add(a, a + DAY, isWorkDay(dw) ? WD[dw.getDay()] : '<span style="opacity:.45">' + WD[dw.getDay()] + '</span>', dt(a)); } }
+    else if (k === 'month') { for (var t = pr.from; t < pr.to && t <= today0; t += DAY) { var t0 = d0(t + 3 * 36e5), dn = new Date(t0).getDate(); add(t0, t0 + DAY, dn === 1 || dn % 5 === 0 ? dn : '', dt(t0)); } }
+    else { var nW = Math.ceil(NORM() / 7); for (var w = nW - 1; w >= 0; w--) { var e = today0 + DAY - w * 7 * DAY, s0 = e - 7 * DAY; add(s0, e, '', dt(s0).slice(0, 5) + '–' + dt(e - DAY).slice(0, 5)); }
+      /* без порожніх тижнів до початку роботи */
+      while (B.length > 4 && !B[0].n) B.shift();
+      var step = Math.max(1, Math.round(B.length / 5)); B.forEach(function (x, i) { if ((B.length - 1 - i) % step === 0) x.lab = dt(x.from).slice(0, 5); }); }
+    PC = B; PCk = k; PCsel = -1;
+    var tot = B.reduce(function (a, x) { return a + x.n; }, 0), act = B.filter(function (x) { return x.n; }).length;
+    var avg = act ? tot / act : 0, mx = Math.max(5, Math.max.apply(null, B.map(function (x) { return x.n; })));
+    var unit = k === 'cycle' ? 'тиждень' : 'день', last = B[B.length - 1], best = B.reduce(function (a, x) { return x.n > a.n ? x : a; }, B[0]);
+    /* прогноз: темп за останні 8 тижнів роботи → скільки ще до кінця карти */
+    var fc = '';
+    if (k !== 'week') { var cov = coverage(), left = Math.max(0, cov.total - cov.placed), w8 = ptsIn(Date.now() - 56 * DAY, Infinity).length / 8;
+      if (left && w8 > 0) { var wk = Math.ceil(left / w8), dd = new Date(Date.now() + wk * 7 * DAY), MN = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
+        fc = '<div class="pc-fc">' + icon('flag', 18, 2.2) + '<span>Залишилось нанести <b>' + fmt(left) + '</b> ' + plural(left, 'точку', 'точки', 'точок') + '. За темпу ' + fmt(Math.round(w8)) + ' на тиждень це ≈ <b>' + wk + ' ' + plural(wk, 'тиждень', 'тижні', 'тижнів') + '</b>, до ' + MN[dd.getMonth()] + ' ' + dd.getFullYear() + '</span></div>'; } }
+    var sum = '<div class="pc-sum"><span><b>' + fmt(tot) + '</b> разом</span><span><b>' + fmt(Math.round(avg)) + '</b> в середньому за ' + unit + '</span>' +
+      (k === 'cycle' && last && avg ? '<span>цей тиждень <b style="color:' + (last.n >= avg ? '#15803D' : '#B45309') + '">' + fmt(last.n) + ' (' + (last.n >= avg ? '+' : '') + Math.round((last.n - avg) / avg * 100) + '%)</b></span>' : '') + '</div>';
+    return sum + '<div class="pc-wrap"><div class="chart14" style="grid-template-columns:repeat(' + B.length + ',minmax(0,1fr));gap:' + (B.length > 20 ? 2 : 4) + 'px">' + B.map(function (x, i) {
+      return '<button class="c14 pc-bar" data-act="pcBar" data-i="' + i + '" aria-label="' + esc(x.full) + ': ' + x.n + '"><div class="c14b"><span style="height:' + (x.n / mx * 100) + '%;background:' + (x === best && x.n ? '#16A34A' : '#111') + ';position:absolute;bottom:0;left:0;right:0"></span></div><span class="c14l">' + (B.length <= 7 ? '<b class="c14n">' + (x.n || '·') + '</b>' : '') + x.lab + '</span></button>';
+    }).join('') + '</div>' + (avg ? '<div class="pc-avg" style="bottom:calc(' + (B.length <= 7 ? 30 : 12) + 'px + 4px + (100% - ' + (B.length <= 7 ? 30 : 12) + 'px - 4px) * ' + (avg / mx).toFixed(3) + ')"><i>середнє</i></div>' : '') + '</div>' +
+      '<div id="pc-tip" class="pc-tip">Натисніть стовпчик, щоб побачити цифри' + (best && best.n ? ' · найкращий: ' + esc(best.full) + ', ' + fmt(best.n) : '') + '</div>' + fc;
+  }
+  function pcTap(i) {
+    var x = PC[i]; if (!x) return;
+    if (PCsel === i) { /* другий тап — відкрити цей період */
+      var tk = PCk === 'cycle' ? 'week' : 'day', mid = x.from + (x.to - x.from) / 2, ro = 0;
+      for (; ro > -400; ro--) { var r = periodRange(tk, ro); if (mid >= r.from && mid < r.to) break; }
+      RP = tk; RO = ro; renderReport(); window.scrollTo(0, 0); return;
+    }
+    PCsel = i; document.querySelectorAll('.pc-bar').forEach(function (b, j) { b.classList.toggle('sel', j === i); });
+    var by = {}; x.L.forEach(function (p) { by[p.createdBy] = (by[p.createdBy] || 0) + 1; });
+    var top = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 3).map(function (id) { return esc(id === me().id ? 'я' : (knownName(id) || 'колега').split(' ')[0]) + ' ' + by[id]; });
+    var t = document.getElementById('pc-tip'); if (t) t.innerHTML = '<b>' + esc(x.full) + ' · ' + fmt(x.n) + ' ' + plural(x.n, 'точка', 'точки', 'точок') + '</b>' + (top.length ? ' · ' + top.join(', ') : '') + '<br><span class="mute">Натисніть ще раз, щоб відкрити ' + (PCk === 'cycle' ? 'цей тиждень' : 'цей день') + '</span>';
   }
   function renderReport() {
     var R = reportData(RP), pr = periodRange(RP, RO), mid = me().id;
@@ -2241,8 +2269,12 @@
     var seg = function (s) { return '<span style="flex:' + c[s] + ' 1 0;min-width:' + (c[s] ? 3 : 0) + 'px;background:' + (s === 'n' ? '#fff;box-sizing:border-box;border:1.5px solid #A1A1AA' : ST[s].color) + '"></span>'; };
     var ar = function (dir, on) { return '<button class="rnav" data-act="ro" data-v="' + dir + '" aria-label="' + (dir < 0 ? 'Попередній період' : 'Наступний період') + '"' + (on ? '' : ' disabled') + '>' + icon(dir < 0 ? 'back' : 'right', 18, 2.4) + '</button>'; };
     /* хто скільки вніс — рейтинг за новими точками; мій рядок завжди є */
-    var who = R.who.slice(); if (!who.some(function (w) { return w.id === mid; })) who.push({ id: mid, v: 0, ok: 0, pts: 0, miss: 0, note: 0 });
-    who.sort(function (a, b) { return b.pts - a.pts || b.v - a.v; });
+    var who = R.who.slice(), seen = {}; who.forEach(function (w) { seen[w.id] = 1; });
+    /* усі відомі колеги, навіть без точок за період — щоб ніхто не «зникав» з рейтингу */
+    var known = [mid].concat(Object.keys(S.meta.peers || {}), Object.keys(S.meta.names || {}), Object.keys(S.meta.ghFiles || {}).map(function (k) { return (S.meta.ghFiles[k] || {}).id; }));
+    S.points.forEach(function (p) { if (p.createdBy) known.push(p.createdBy); });
+    known.forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; who.push({ id: id, v: 0, ok: 0, pts: 0, miss: 0, note: 0 }); } });
+    who.sort(function (a, b) { return b.pts - a.pts || b.v - a.v || (a.id === mid ? -1 : b.id === mid ? 1 : ukSort(whoName(a.id), whoName(b.id))); });
     var mxW = Math.max(1, Math.max.apply(null, who.map(function (w) { return w.pts; })));
     app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">Аналітика</h1></div>' +
       '<div class="col" style="gap:6px"><div class="seg" style="align-self:flex-start">' + [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць'], ['cycle', NORM() + ' днів']].map(function (x) { return '<button data-act="rp" data-v="' + x[0] + '" class="' + (RP === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
@@ -2258,7 +2290,7 @@
       '<div class="card" style="gap:2px"><div class="h2" style="font-size:17px;padding-bottom:6px">Хто скільки вніс</div>' + who.map(function (w) {
         var my = w.id === mid;
         return '<button class="wrow" data-act="whoMap" data-v="' + esc(w.id) + '"><div class="between"><span class="row" style="gap:8px;min-width:0"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(my ? (me().name || 'Я') : whoName(w.id)) + '</b>' + (my ? '<span class="me-tag dk">я</span>' : '') + '</span><span class="row" style="gap:6px"><b style="font-size:18px">' + fmt(w.pts) + '</b>' + icon('right', 14, 2.4) + '</span></div>' +
-          '<span class="wbar"><span style="width:' + (w.pts / mxW * 100) + '%;background:' + (my ? '#111' : '#A1A1AA') + '"></span></span></button>';
+          (w.pts || w.v ? '<span class="wbar"><span style="width:' + (w.pts / mxW * 100) + '%;background:' + (my ? '#111' : '#A1A1AA') + '"></span></span>' : '<span class="small mute" style="margin-top:-4px">за цей період точок немає</span>') + '</button>';
       }).join('') +
       (R.who.filter(function (w) { return w.id !== mid; }).length ? '' : '<div class="small mute" style="padding-top:8px">Колеги з\'являються після синхронізації («Я» → «Синхронізація»).</div>') + '</div>' +
       /* 3. по днях */
@@ -4664,6 +4696,7 @@
       case 'spQr': spQr(); break;
       case 'spScan': spScan(); break;
       case 'rp': RP = el.getAttribute('data-v'); RO = 0; renderReport(); break;
+      case 'pcBar': pcTap(+el.getAttribute('data-i')); break;
       case 'ro': RO = Math.min(0, RO + (+el.getAttribute('data-v'))); var sy0 = window.scrollY; renderReport(); window.scrollTo(0, sy0); break;
       case 'shareReport': shareReport(); break;
       case 'pick': doPick(el); break;

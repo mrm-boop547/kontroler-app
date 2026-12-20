@@ -591,3 +591,11 @@ body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
 nav.tabs a.on,.seg button.on,.chip.on,.tg.on,.qa-st.on{box-shadow:var(--sel-sh)}
 .tg.on.dg{box-shadow:0 6px 14px -4px rgba(220,38,38,.45),0 2px 4px rgba(0,0,0,.06)}
 .mseg2 .mseg-th{box-shadow:0 6px 14px -4px rgba(0,0,0,.45)}
+/* аналітика: підсумок, середнє, підказка, прогноз */
+.pc-sum{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:#71717A;margin:-2px 0 4px}.pc-sum b{color:#111;font-size:15px}
+.pc-wrap{position:relative}
+.pc-bar{border:0;background:none;padding:0;font:inherit;cursor:pointer}
+.pc-bar.sel .c14b{outline:2px solid #111;outline-offset:1px}
+.pc-avg{position:absolute;left:0;right:0;border-top:1.5px dashed #F59E0B;pointer-events:none}.pc-avg i{position:absolute;right:0;top:-16px;font-style:normal;font-size:10px;font-weight:800;color:#B45309;background:rgba(255,255,255,.85);padding:0 3px;border-radius:4px}
+.pc-tip{font-size:13px;line-height:1.4;color:#3F3F46;background:#F7F7F8;border-radius:12px;padding:8px 12px;margin-top:4px}
+.pc-fc{display:flex;gap:10px;align-items:flex-start;background:#F0FDF4;color:#14532D;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;margin-top:4px}.pc-fc svg{flex-shrink:0;color:#16A34A;margin-top:1px}
