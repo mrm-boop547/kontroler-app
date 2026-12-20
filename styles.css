@@ -586,3 +586,8 @@ body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
 .mseg2 a.on{background:none;color:#111}
 .mseg2 .mseg-th{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:20px;background:#fff;transition:transform .32s cubic-bezier(.3,1.4,.5,1)}
 .mseg2.r .mseg-th{transform:translateX(100%)}
+/* тінь під ВИБРАНИМ елементом (вкладка, сегмент, мітка, плашка перемикача) — одна й та сама скрізь, без об'єму на самій кнопці */
+:root{--sel-sh:0 6px 14px -4px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.08)}
+nav.tabs a.on,.seg button.on,.chip.on,.tg.on,.qa-st.on{box-shadow:var(--sel-sh)}
+.tg.on.dg{box-shadow:0 6px 14px -4px rgba(220,38,38,.45),0 2px 4px rgba(0,0,0,.06)}
+.mseg2 .mseg-th{box-shadow:0 6px 14px -4px rgba(0,0,0,.45)}
