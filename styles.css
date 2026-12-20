@@ -599,3 +599,9 @@ nav.tabs a.on,.seg button.on,.chip.on,.tg.on,.qa-st.on{box-shadow:var(--sel-sh)}
 .pc-avg{position:absolute;left:0;right:0;border-top:1.5px dashed #F59E0B;pointer-events:none}.pc-avg i{position:absolute;right:0;top:-16px;font-style:normal;font-size:10px;font-weight:800;color:#B45309;background:rgba(255,255,255,.85);padding:0 3px;border-radius:4px}
 .pc-tip{font-size:13px;line-height:1.4;color:#3F3F46;background:#F7F7F8;border-radius:12px;padding:8px 12px;margin-top:4px}
 .pc-fc{display:flex;gap:10px;align-items:flex-start;background:#F0FDF4;color:#14532D;border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.4;margin-top:4px}.pc-fc svg{flex-shrink:0;color:#16A34A;margin-top:1px}
+.ppl-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1F1F3}
+button.sw{border:0;padding:0;cursor:pointer;flex-shrink:0}
+.rng{display:flex;flex-wrap:wrap;gap:6px}.rng .chip{height:34px;font-size:13px}
+.rng-own{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border-radius:16px;padding:10px 12px;font-size:13px;font-weight:700;color:#52525B}
+.rng-own input{font:inherit;font-weight:600;border:1.5px solid #E4E4E7;border-radius:10px;height:36px;padding:0 8px;margin-left:4px}
+.rng .chip:not(.on){background:#fff}

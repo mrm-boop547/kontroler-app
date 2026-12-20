@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.37.0';
+  var VERSION = '0.38.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -336,7 +336,10 @@
   function me() { return S.meta.me || { id: 'local', name: '' }; }
   /* ім'я колеги: зі списку колег, а якщо його звідти прибрали — з довідника імен (не чиститься, спільний для всіх телефонів)
      або з файлів на сервері. Так записи прибраного колеги не показуються як «Контролер t111» */
+  /* «це та сама людина»: alias[id] = основний id (спільне для всіх); точки й візити рахуються на основного */
+  function canon(id) { var a = S.meta.alias || {}, n = 0; while (id && a[id] && n++ < 5) id = a[id]; return id; }
   function knownName(id) {
+    if (id && (S.meta.alias || {})[id]) return knownName(canon(id));
     var p = (S.meta.peers || {})[id]; if (p && p.name) return p.name;
     var n = (S.meta.names || {})[id]; if (n) return n;
     var F = S.meta.ghFiles || {}, best = null; Object.keys(F).forEach(function (k) { if (F[k].id === id && F[k].name && (!best || (F[k].ts || 0) > (best.ts || 0))) best = F[k]; });
@@ -397,7 +400,7 @@
     toast('Позначено як різні точки'); render();
   }
   /* спільні налаштування дільниці (план, номери маршрутів, кількість абонентів, контролерів): синхронізуються між телефонами, перемагає новіша зміна */
-  var SHARED = ['plan', 'routeNo', 'vTotals', 'totalSubs', 'crewN', 'satGeo'];
+  var SHARED = ['plan', 'routeNo', 'vTotals', 'totalSubs', 'crewN', 'satGeo', 'alias'];
   function shareSet(k, v) { var ts = Object.assign({}, S.meta.sharedTs || {}); ts[k] = Date.now(); return Promise.all([setMeta(k, v), setMeta('sharedTs', ts)]).then(function () { scheduleSync(); }); }
   /* аварійний будинок: ніхто не живе, може завалитись і обірвати проводи. Час позначки потрібен бригаді (нова задача),
      статус одразу «Не живуть» */
@@ -2166,7 +2169,10 @@
   var RP = 'day', RO = 0; /* RO — зсув періоду назад: 0 поточний, -1 попередній… */
   function periodRange(k, off) {
     off = off || 0; var d = new Date(), e; d.setHours(0, 0, 0, 0);
-    if (k === 'cycle') return { from: Date.now() - NORM() * 864e5, to: Infinity, lab: 'Останні ' + NORM() + ' днів' };
+    if (k === 'cycle') { /* розширений період аналітики: 3 міс / 6 міс / рік / увесь час / свої дати */
+      if (RANGE.from) return { from: RANGE.from, to: RANGE.to || Infinity, lab: dt(RANGE.from) + ' – ' + (RANGE.to ? dt(RANGE.to - 864e5) : 'сьогодні') };
+      if (!RANGE.days) { var f0 = Infinity; S.points.forEach(function (p) { var c = Date.parse(String(p.created || '').slice(0, 10)); if (c && c < f0) f0 = c; }); return { from: f0 === Infinity ? Date.now() - 365 * 864e5 : f0, to: Infinity, lab: 'Увесь час' }; }
+      return { from: Date.now() - RANGE.days * 864e5, to: Infinity, lab: RANGE.days >= 365 ? 'Останній рік' : 'Останні ' + Math.round(RANGE.days / 30) + ' міс.' }; }
     if (k === 'day') { d.setDate(d.getDate() + off); e = new Date(d); e.setDate(e.getDate() + 1);
       return { from: d.getTime(), to: e.getTime(), lab: off === 0 ? 'Сьогодні' : off === -1 ? 'Вчора · ' + dt(d.getTime()) : WDN[d.getDay()] + ', ' + dt(d.getTime()) }; }
     if (k === 'week') { d.setDate(d.getDate() - (d.getDay() + 5) % 7 + off * 7); e = new Date(d); e.setDate(e.getDate() + 7);
@@ -2174,6 +2180,7 @@
     d.setDate(1); d.setMonth(d.getMonth() + off); e = new Date(d); e.setMonth(e.getMonth() + 1);
     return { from: d.getTime(), to: e.getTime(), lab: MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') };
   }
+  var RANGE = { days: 180 };
   var WDN = ['Неділя', 'Понеділок', 'Вівторок', 'Середа', 'Четвер', 'Пʼятниця', 'Субота'];
   function periodStart(k) { return periodRange(k, k === RP ? RO : 0).from; }
   function reportData(k) {
@@ -2189,7 +2196,7 @@
     /* дієвість записок: після скількох з них показник таки надійшов */
     R.noteOk = vs.filter(function (v) { return v.result === 'note' && S.visits.some(function (x) { return x.pointId === v.pointId && x.result === 'ok' && x.ts > v.ts; }); }).length;
     /* розбивка по контролерах: візити, зчитано, нові точки за період */
-    var W = {}, wk = function (id) { id = id || me().id; return W[id] = W[id] || { id: id, v: 0, ok: 0, miss: 0, note: 0, pts: 0 }; };
+    var W = {}, wk = function (id) { id = canon(id || me().id); return W[id] = W[id] || { id: id, v: 0, ok: 0, miss: 0, note: 0, pts: 0 }; };
     vs.forEach(function (v) { var w = wk(v.by); w.v++; if (v.result === 'ok') w.ok++; if (v.result === 'none' || v.result === 'blocked') w.miss++; if (v.result === 'note') w.note = (w.note || 0) + 1; });
     var fromDay = dayKey(from), toDay = to === Infinity ? '9999' : dayKey(to); S.points.forEach(function (p) { if (p.createdBy && (p.created || '') >= fromDay && (p.created || '') < toDay) wk(p.createdBy).pts++; });
     R.pts = Object.keys(W).reduce(function (a, k) { return a + W[k].pts; }, 0);
@@ -2228,21 +2235,25 @@
     var add = function (from, to, lab, full) { var L = ptsIn(from, to); B.push({ from: from, to: to, lab: lab, full: full, n: L.length, L: L }); };
     if (k === 'week') { var WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб']; for (var i = 0; i < 7; i++) { var a = d0(pr.from + i * DAY + 3 * 36e5), dw = new Date(a); add(a, a + DAY, isWorkDay(dw) ? WD[dw.getDay()] : '<span style="opacity:.45">' + WD[dw.getDay()] + '</span>', dt(a)); } }
     else if (k === 'month') { for (var t = pr.from; t < pr.to && t <= today0; t += DAY) { var t0 = d0(t + 3 * 36e5), dn = new Date(t0).getDate(); add(t0, t0 + DAY, dn === 1 || dn % 5 === 0 ? dn : '', dt(t0)); } }
-    else { var nW = Math.ceil(NORM() / 7); for (var w = nW - 1; w >= 0; w--) { var e = today0 + DAY - w * 7 * DAY, s0 = e - 7 * DAY; add(s0, e, '', dt(s0).slice(0, 5) + '–' + dt(e - DAY).slice(0, 5)); }
+    else if ((Math.min(pr.to, today0 + DAY) - pr.from) / DAY > 215) { /* довгий період — по місяцях */
+      var MS = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'], m0 = new Date(pr.from); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+      var endT = Math.min(pr.to, today0 + DAY); while (m0.getTime() < endT) { var m1 = new Date(m0); m1.setMonth(m1.getMonth() + 1); add(Math.max(m0.getTime(), pr.from), Math.min(m1.getTime(), endT), MS[m0.getMonth()], MONTHS[m0.getMonth()] + ' ' + m0.getFullYear()); m0 = m1; }
+      B.forEach(function (x) { x.mon = true; }); while (B.length > 3 && !B[0].n) B.shift(); var stp = Math.ceil(B.length / 7); B.forEach(function (x, i) { if ((B.length - 1 - i) % stp) x.lab = ''; }); }
+    else { var endW = Math.min(pr.to, today0 + DAY), nW = Math.max(1, Math.ceil((endW - pr.from) / (7 * DAY))); for (var w = nW - 1; w >= 0; w--) { var e = endW - w * 7 * DAY, s0 = e - 7 * DAY; add(s0, e, '', dt(s0).slice(0, 5) + '–' + dt(e - DAY).slice(0, 5)); }
       /* без порожніх тижнів до початку роботи */
       while (B.length > 4 && !B[0].n) B.shift();
       var step = Math.max(1, Math.round(B.length / 5)); B.forEach(function (x, i) { if ((B.length - 1 - i) % step === 0) x.lab = dt(x.from).slice(0, 5); }); }
     PC = B; PCk = k; PCsel = -1;
     var tot = B.reduce(function (a, x) { return a + x.n; }, 0), act = B.filter(function (x) { return x.n; }).length;
     var avg = act ? tot / act : 0, mx = Math.max(5, Math.max.apply(null, B.map(function (x) { return x.n; })));
-    var unit = k === 'cycle' ? 'тиждень' : 'день', last = B[B.length - 1], best = B.reduce(function (a, x) { return x.n > a.n ? x : a; }, B[0]);
+    var isMon = B.length && B[0].mon, unit = k === 'cycle' ? (isMon ? 'місяць' : 'тиждень') : 'день', last = B[B.length - 1], best = B.reduce(function (a, x) { return x.n > a.n ? x : a; }, B[0]);
     /* прогноз: темп за останні 8 тижнів роботи → скільки ще до кінця карти */
     var fc = '';
     if (k !== 'week') { var cov = coverage(), left = Math.max(0, cov.total - cov.placed), w8 = ptsIn(Date.now() - 56 * DAY, Infinity).length / 8;
       if (left && w8 > 0) { var wk = Math.ceil(left / w8), dd = new Date(Date.now() + wk * 7 * DAY), MN = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
         fc = '<div class="pc-fc">' + icon('flag', 18, 2.2) + '<span>Залишилось нанести <b>' + fmt(left) + '</b> ' + plural(left, 'точку', 'точки', 'точок') + '. За темпу ' + fmt(Math.round(w8)) + ' на тиждень це ≈ <b>' + wk + ' ' + plural(wk, 'тиждень', 'тижні', 'тижнів') + '</b>, до ' + MN[dd.getMonth()] + ' ' + dd.getFullYear() + '</span></div>'; } }
     var sum = '<div class="pc-sum"><span><b>' + fmt(tot) + '</b> разом</span><span><b>' + fmt(Math.round(avg)) + '</b> в середньому за ' + unit + '</span>' +
-      (k === 'cycle' && last && avg ? '<span>цей тиждень <b style="color:' + (last.n >= avg ? '#15803D' : '#B45309') + '">' + fmt(last.n) + ' (' + (last.n >= avg ? '+' : '') + Math.round((last.n - avg) / avg * 100) + '%)</b></span>' : '') + '</div>';
+      (k === 'cycle' && !isMon && last && avg ? '<span>' + (RANGE.to ? 'останній тиждень' : 'цей тиждень') + ' <b style="color:' + (last.n >= avg ? '#15803D' : '#B45309') + '">' + fmt(last.n) + ' (' + (last.n >= avg ? '+' : '') + Math.round((last.n - avg) / avg * 100) + '%)</b></span>' : '') + '</div>';
     return sum + '<div class="pc-wrap"><div class="chart14" style="grid-template-columns:repeat(' + B.length + ',minmax(0,1fr));gap:' + (B.length > 20 ? 2 : 4) + 'px">' + B.map(function (x, i) {
       return '<button class="c14 pc-bar" data-act="pcBar" data-i="' + i + '" aria-label="' + esc(x.full) + ': ' + x.n + '"><div class="c14b"><span style="height:' + (x.n / mx * 100) + '%;background:' + (x === best && x.n ? '#16A34A' : '#111') + ';position:absolute;bottom:0;left:0;right:0"></span></div><span class="c14l">' + (B.length <= 7 ? '<b class="c14n">' + (x.n || '·') + '</b>' : '') + x.lab + '</span></button>';
     }).join('') + '</div>' + (avg ? '<div class="pc-avg" style="bottom:calc(' + (B.length <= 7 ? 30 : 12) + 'px + 4px + (100% - ' + (B.length <= 7 ? 30 : 12) + 'px - 4px) * ' + (avg / mx).toFixed(3) + ')"><i>середнє</i></div>' : '') + '</div>' +
@@ -2251,14 +2262,53 @@
   function pcTap(i) {
     var x = PC[i]; if (!x) return;
     if (PCsel === i) { /* другий тап — відкрити цей період */
-      var tk = PCk === 'cycle' ? 'week' : 'day', mid = x.from + (x.to - x.from) / 2, ro = 0;
+      var tk = PCk === 'cycle' ? (x.mon ? 'month' : 'week') : 'day', mid = x.from + (x.to - x.from) / 2, ro = 0;
       for (; ro > -400; ro--) { var r = periodRange(tk, ro); if (mid >= r.from && mid < r.to) break; }
       RP = tk; RO = ro; renderReport(); window.scrollTo(0, 0); return;
     }
     PCsel = i; document.querySelectorAll('.pc-bar').forEach(function (b, j) { b.classList.toggle('sel', j === i); });
     var by = {}; x.L.forEach(function (p) { by[p.createdBy] = (by[p.createdBy] || 0) + 1; });
     var top = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 3).map(function (id) { return esc(id === me().id ? 'я' : (knownName(id) || 'колега').split(' ')[0]) + ' ' + by[id]; });
-    var t = document.getElementById('pc-tip'); if (t) t.innerHTML = '<b>' + esc(x.full) + ' · ' + fmt(x.n) + ' ' + plural(x.n, 'точка', 'точки', 'точок') + '</b>' + (top.length ? ' · ' + top.join(', ') : '') + '<br><span class="mute">Натисніть ще раз, щоб відкрити ' + (PCk === 'cycle' ? 'цей тиждень' : 'цей день') + '</span>';
+    var t = document.getElementById('pc-tip'); if (t) t.innerHTML = '<b>' + esc(x.full) + ' · ' + fmt(x.n) + ' ' + plural(x.n, 'точка', 'точки', 'точок') + '</b>' + (top.length ? ' · ' + top.join(', ') : '') + '<br><span class="mute">Натисніть ще раз, щоб відкрити ' + (PCk === 'cycle' ? (x.mon ? 'цей місяць' : 'цей тиждень') : 'цей день') + '</span>';
+  }
+  /* хто в аналітиці: показати/сховати (лише на цьому телефоні) і «це та сама людина» (для всіх) */
+  function allPeople() {
+    var ids = [me().id].concat(Object.keys(S.meta.peers || {}), Object.keys(S.meta.names || {}), Object.keys(S.meta.ghFiles || {}).map(function (k) { return (S.meta.ghFiles[k] || {}).id; }), Object.keys(S.meta.alias || {}));
+    var cnt = {}; S.points.forEach(function (p) { if (p.createdBy) { ids.push(p.createdBy); cnt[p.createdBy] = (cnt[p.createdBy] || 0) + 1; } });
+    var seen = {}, out = []; ids.forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; out.push({ id: id, n: cnt[id] || 0 }); } }); return out;
+  }
+  function peopleSheet() {
+    var old = document.getElementById('ppl-ov'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'ppl-ov'; ov.className = 'qa-ov';
+    var nm = function (id) { return id === me().id ? (me().name || 'я') + ' (я)' : (S.meta.alias || {})[id] ? ((S.meta.peers || {})[id] || {}).name || (S.meta.names || {})[id] || 'Контролер ' + id : whoName(id); };
+    var draw = function () {
+      var P = allPeople(), AH = S.meta.anaHide || {}, AL = S.meta.alias || {};
+      ov.innerHTML = '<div class="qa-sheet"><div class="between"><b style="font-size:19px">Хто в аналітиці</b><button class="iconbtn" data-pp="close" style="box-shadow:none;background:#F4F4F5">' + icon('close', 20, 2.4) + '</button></div>' +
+        '<span class="small mute">Сховані не видаляються: їхні точки лишаються на карті й у загальних цифрах. «Об\'єднати» — якщо одна людина входила під різними іменами.</span>' +
+        P.filter(function (x) { return !AL[x.id]; }).map(function (x) {
+          var al = P.filter(function (y) { return AL[y.id] && canon(y.id) === x.id; }), me0 = x.id === me().id, on = !AH[x.id];
+          return '<div class="ppl-row"><div class="col" style="flex:1;min-width:0;gap:2px"><b>' + esc(nm(x.id)) + '</b><span class="small mute">' + fmt(x.n + al.reduce(function (a, y) { return a + y.n; }, 0)) + ' точок' + (al.length ? ' · разом з: ' + al.map(function (y) { return esc(nm(y.id)); }).join(', ') : '') + '</span>' +
+            '<span class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">' + (me0 ? '' : '<button class="chip" data-pp="merge" data-v="' + esc(x.id) + '" style="height:30px;font-size:12px">Об\'єднати з…</button>') + al.map(function (y) { return '<button class="chip" data-pp="unmerge" data-v="' + esc(y.id) + '" style="height:30px;font-size:12px">Роз\'єднати ' + esc(nm(y.id)) + '</button>'; }).join('') + '</span></div>' +
+            (me0 ? '' : '<button class="sw' + (on ? ' on' : '') + '" data-pp="vis" data-v="' + esc(x.id) + '" aria-label="Показувати в аналітиці" aria-pressed="' + on + '"></button>') + '</div>';
+        }).join('') + '</div>';
+    };
+    ov.addEventListener('click', function (e) {
+      if (e.target === ov) { ov.remove(); return renderReport(); }
+      var b = e.target.closest('[data-pp]'); if (!b) return; var k = b.getAttribute('data-pp'), id = b.getAttribute('data-v');
+      if (k === 'close') { ov.remove(); return renderReport(); }
+      if (k === 'vis') { var h = Object.assign({}, S.meta.anaHide || {}); if (h[id]) delete h[id]; else h[id] = 1; return setMeta('anaHide', h).then(draw); }
+      if (k === 'unmerge') { var a1 = Object.assign({}, S.meta.alias || {}); delete a1[id]; return shareSet('alias', a1).then(function () { toast('Роз\'єднано'); draw(); }); }
+      if (k === 'merge') {
+        var others = allPeople().filter(function (y) { return y.id !== id && !(S.meta.alias || {})[y.id] && canon(y.id) !== id; });
+        openSheet('«' + nm(id) + '» — це та сама людина, що й…', others.map(function (y) { return { v: y.id, l: nm(y.id), sub: fmt(y.n) + ' точок' }; }), '', function (to) {
+          if (!to) return; var a2 = Object.assign({}, S.meta.alias || {});
+          /* основним лишаємо того, хто має справжнє ім'я/більше точок — того, кого вибрали */
+          a2[id] = to; Object.keys(a2).forEach(function (k2) { if (a2[k2] === id) a2[k2] = to; });
+          shareSet('alias', a2).then(function () { toast('Об\'єднано з «' + nm(to) + '»'); draw(); });
+        });
+      }
+    });
+    draw(); document.body.appendChild(ov);
   }
   function renderReport() {
     var R = reportData(RP), pr = periodRange(RP, RO), mid = me().id;
@@ -2273,11 +2323,15 @@
     /* усі відомі колеги, навіть без точок за період — щоб ніхто не «зникав» з рейтингу */
     var known = [mid].concat(Object.keys(S.meta.peers || {}), Object.keys(S.meta.names || {}), Object.keys(S.meta.ghFiles || {}).map(function (k) { return (S.meta.ghFiles[k] || {}).id; }));
     S.points.forEach(function (p) { if (p.createdBy) known.push(p.createdBy); });
-    known.forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; who.push({ id: id, v: 0, ok: 0, pts: 0, miss: 0, note: 0 }); } });
+    known.forEach(function (id) { id = canon(id); if (id && !seen[id]) { seen[id] = 1; who.push({ id: id, v: 0, ok: 0, pts: 0, miss: 0, note: 0 }); } });
+    var AH = S.meta.anaHide || {}, hidN = who.filter(function (w) { return AH[w.id] && w.id !== mid; }).length; who = who.filter(function (w) { return !AH[w.id] || w.id === mid; });
     who.sort(function (a, b) { return b.pts - a.pts || b.v - a.v || (a.id === mid ? -1 : b.id === mid ? 1 : ukSort(whoName(a.id), whoName(b.id))); });
     var mxW = Math.max(1, Math.max.apply(null, who.map(function (w) { return w.pts; })));
     app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">Аналітика</h1></div>' +
-      '<div class="col" style="gap:6px"><div class="seg" style="align-self:flex-start">' + [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць'], ['cycle', NORM() + ' днів']].map(function (x) { return '<button data-act="rp" data-v="' + x[0] + '" class="' + (RP === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="col" style="gap:6px"><div class="seg" style="align-self:flex-start">' + [['day', 'День'], ['week', 'Тиждень'], ['month', 'Місяць'], ['cycle', 'Більше']].map(function (x) { return '<button data-act="rp" data-v="' + x[0] + '" class="' + (RP === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      (RP === 'cycle' ? '<div class="rng">' + [[90, '3 міс.'], [180, '6 міс.'], [365, 'Рік'], [0, 'Увесь час']].map(function (x) { return '<button class="chip' + (!RANGE.from && RANGE.days === x[0] ? ' on' : '') + '" data-act="rng" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') +
+        '<button class="chip' + (RANGE.from ? ' on' : '') + '" data-act="rngOwn">' + icon('cal', 14, 2.2) + (RANGE.from ? esc(periodRange('cycle').lab) : 'Свої дати') + '</button></div>' +
+        (S.rngOwn ? '<div class="rng-own"><label>з <input type="date" id="rg-f" value="' + (RANGE.from ? new Date(RANGE.from).toISOString().slice(0, 10) : '') + '"></label><label>по <input type="date" id="rg-t" value="' + (RANGE.to ? new Date(RANGE.to - 864e5).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)) + '"></label><button class="chip on" data-act="rngApply">Показати</button></div>' : '') : '') +
       (RP === 'cycle' ? '' : '<div class="rnavrow">' + ar(-1, RO > -60) + '<b>' + esc(pr.lab) + '</b>' + ar(1, RO < 0) + '</div>') + '</div>' +
       /* 1. головне — скільки нанесли */
       '<div class="card" style="gap:12px"><span class="small mute" style="font-size:14px">Нанесено на карту' + (RP === 'cycle' ? ' · ' + esc(pr.lab.toLowerCase()) : '') + '</span>' +
@@ -2287,14 +2341,14 @@
           '<div class="rleg">' + ST_ORDER.filter(function (s2) { return c[s2]; }).map(function (s2) { return '<span>' + dotHtml(s2) + '<b>' + c[s2] + '</b><i>' + ST[s2].label.toLowerCase() + '</i></span>'; }).join('') + '</div>' : '') +
       '</div>' +
       /* 2. хто скільки вніс */
-      '<div class="card" style="gap:2px"><div class="h2" style="font-size:17px;padding-bottom:6px">Хто скільки вніс</div>' + who.map(function (w) {
+      '<div class="card" style="gap:2px"><div class="between" style="padding-bottom:6px"><div class="h2" style="font-size:17px">Хто скільки вніс</div><button class="chip" data-act="anaPeople" style="height:34px">' + icon('gear', 15) + 'Хто в списку' + (hidN ? ' · сховано ' + hidN : '') + '</button></div>' + who.map(function (w) {
         var my = w.id === mid;
         return '<button class="wrow" data-act="whoMap" data-v="' + esc(w.id) + '"><div class="between"><span class="row" style="gap:8px;min-width:0"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(my ? (me().name || 'Я') : whoName(w.id)) + '</b>' + (my ? '<span class="me-tag dk">я</span>' : '') + '</span><span class="row" style="gap:6px"><b style="font-size:18px">' + fmt(w.pts) + '</b>' + icon('right', 14, 2.4) + '</span></div>' +
           (w.pts || w.v ? '<span class="wbar"><span style="width:' + (w.pts / mxW * 100) + '%;background:' + (my ? '#111' : '#A1A1AA') + '"></span></span>' : '<span class="small mute" style="margin-top:-4px">за цей період точок немає</span>') + '</button>';
       }).join('') +
       (R.who.filter(function (w) { return w.id !== mid; }).length ? '' : '<div class="small mute" style="padding-top:8px">Колеги з\'являються після синхронізації («Я» → «Синхронізація»).</div>') + '</div>' +
       /* 3. по днях */
-      (RP === 'day' ? '' : '<div class="card"><div class="h2" style="font-size:17px">' + ({ week: 'Точки по днях', month: 'Точки по днях', cycle: 'Точки по тижнях' })[RP] + '</div>' + ptsChart(RP) + '</div>') +
+      (RP === 'day' ? '' : '<div class="card"><div class="h2" style="font-size:17px">' + ({ week: 'Точки по днях', month: 'Точки по днях', cycle: (function () { var p0 = periodRange('cycle'); return (Math.min(p0.to, Date.now()) - p0.from) / 864e5 > 215 ? 'Точки по місяцях' : 'Точки по тижнях'; })() })[RP] + '</div>' + ptsChart(RP) + '</div>') +
       /* 4. обхід — компактно; без відміток лише один рядок */
       (R.total ? '<div class="card" style="gap:10px"><div class="between"><div class="h2" style="font-size:17px">Обхід</div><span class="small mute">днів: ' + R.days + '</span></div>' +
           '<div class="grid2" style="gap:10px 14px">' + [[R.total, 'адрес пройдено'], [R.ok, 'зчитано · ' + pct(R.ok, R.total) + '%'], [R.none || 0, 'нема доступу'], [R.note || 0, 'записок']].map(function (x) { return '<div class="col" style="gap:0"><b style="font-size:22px">' + fmt(x[0]) + '</b><span class="small mute">' + x[1] + '</span></div>'; }).join('') + '</div></div>'
@@ -3254,7 +3308,7 @@
     if (skip !== 'st' && F.st.length && !F.st.some(function (f) { return stMatch(p, f); })) return false;
     if (skip !== 'cy' && F.cy.length && F.cy.indexOf(cycleState(p)) < 0) return false;
     var who = F.who || (F.mine ? me().id : null);
-    if (skip !== 'who' && who && p.createdBy !== who && !visitedBy(who)[p.id]) return false;
+    if (skip !== 'who' && who && canon(p.createdBy) !== who && !visitedBy(who)[p.id] && !Object.keys(S.meta.alias || {}).some(function (a) { return canon(a) === who && (p.createdBy === a || visitedBy(a)[p.id]); })) return false;
     return true;
   }
   function allFiltered() {
@@ -4499,7 +4553,9 @@
         '<label class="btn sec" for="imp3" style="height:50px">Прийняти</label></div><input id="imp3" type="file" accept="application/json,application/octet-stream,text/plain,.json" hidden>';
     var pk = Object.keys(peers).filter(function (k) { return !peers[k].local; });
     var team = pk.length ? '<div class="sync-sub" style="border-top:1px solid var(--bg);padding-top:14px"><b>Колеги · ' + pk.length + '</b></div><div class="col" style="gap:0">' + pk.map(function (k) { var x = peers[k];
-          return '<div class="list-row" style="padding:8px 0">' + icon('user', 18) + '<div class="col" style="flex-grow:1;min-width:0"><b>' + esc(x.name) + '</b><span class="small mute">' + (x.last ? fmt(x.visits || 0) + ' відміток · ' + dt(x.last) : 'ще не надсилав сам') + '</span></div>' +
+          return '<div class="list-row" style="padding:8px 0">' + icon('user', 18) + '<div class="col" style="flex-grow:1;min-width:0"><b>' + esc(x.name) + '</b><span class="small mute">' + (x.last ? fmt(x.visits || 0) + ' відміток · ' + dt(x.last) : 'ще не надсилав сам') + '</span>' +
+            (x.last && Date.now() - x.last > 3 * 864e5 ? '<span class="small" style="color:#B45309;font-weight:700">не синхронізувався ' + Math.floor((Date.now() - x.last) / 864e5) + ' дн. · перевірте токен на його телефоні</span>' : '') +
+            ((S.meta.alias || {})[k] ? '<span class="small" style="color:#15803D;font-weight:700">об\'єднано з «' + esc(knownName(k)) + '»</span>' : '') + '</div>' +
             '<button class="seal-x" data-act="peerDel" data-v="' + esc(k) + '" aria-label="Прибрати ' + esc(x.name) + '">' + icon('close', 14, 2.4) + '</button></div>'; }).join('') + '</div>' : '';
     /* прибрані колеги видно тут же, з датою і кнопкою «Повернути» — щоб не шукати їх у довідці */
     var hidK = Object.keys(S.meta.peersHidden || {}).filter(function (k) { return k !== me().id && peerHidden(k) && knownName(k); });
@@ -4697,6 +4753,10 @@
       case 'spScan': spScan(); break;
       case 'rp': RP = el.getAttribute('data-v'); RO = 0; renderReport(); break;
       case 'pcBar': pcTap(+el.getAttribute('data-i')); break;
+      case 'anaPeople': peopleSheet(); break;
+      case 'rng': RANGE = { days: +el.getAttribute('data-v') }; S.rngOwn = false; renderReport(); break;
+      case 'rngOwn': S.rngOwn = !S.rngOwn; renderReport(); break;
+      case 'rngApply': (function () { var f = $('#rg-f').value, t = $('#rg-t').value; if (!f) return toast('Вкажіть дату початку'); var F = new Date(f + 'T00:00').getTime(), T = t ? new Date(t + 'T00:00').getTime() + 864e5 : 0; if (T && T <= F) return toast('Кінець раніше за початок'); RANGE = { from: F, to: T }; S.rngOwn = false; renderReport(); })(); break;
       case 'ro': RO = Math.min(0, RO + (+el.getAttribute('data-v'))); var sy0 = window.scrollY; renderReport(); window.scrollTo(0, sy0); break;
       case 'shareReport': shareReport(); break;
       case 'pick': doPick(el); break;
