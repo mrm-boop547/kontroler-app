@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.3';
+  var VERSION = '0.38.4';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2260,12 +2260,17 @@
       '<div id="pc-tip" class="pc-tip">Натисніть стовпчик, щоб побачити цифри' + (best && best.n ? ' · найкращий: ' + esc(best.full) + ', ' + fmt(best.n) : '') + '</div>' + fc;
   }
   function pcTap(i) {
+    var w = document.querySelector('.pc-wrap'); if (w && Date.now() - (+w.dataset.scrubbed || 0) < 400) return;
     var x = PC[i]; if (!x) return;
     if (PCsel === i) { /* другий тап — відкрити цей період */
       var tk = PCk === 'cycle' ? (x.mon ? 'month' : 'week') : 'day', mid = x.from + (x.to - x.from) / 2, ro = 0;
       for (; ro > -400; ro--) { var r = periodRange(tk, ro); if (mid >= r.from && mid < r.to) break; }
       RP = tk; RO = ro; renderReport(); window.scrollTo(0, 0); return;
     }
+    pcShow(i);
+  }
+  function pcShow(i) {
+    var x = PC[i]; if (!x) return;
     PCsel = i; document.querySelectorAll('.pc-bar').forEach(function (b, j) { b.classList.toggle('sel', j === i); });
     var by = {}; x.L.forEach(function (p) { by[p.createdBy] = (by[p.createdBy] || 0) + 1; });
     var top = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 3).map(function (id) { return esc(id === me().id ? 'я' : (knownName(id) || 'колега').split(' ')[0]) + ' ' + by[id]; });
@@ -2367,6 +2372,18 @@
       '<button class="btn" data-act="shareReport">Надіслати звіт</button>' +
       '<button class="linkbtn rlink" data-act="csvVisits">Журнал у Excel</button>' +
       '</div>' + tabs('villages');
+    bindScrub();
+  }
+  /* «барабан»: ведіть пальцем по стовпчиках — цифри міняються під пальцем, з легким «тиком» на кожному */
+  function bindScrub() {
+    var w = document.querySelector('.pc-wrap'); if (!w) return;
+    var cur = -1, moved = false;
+    var at = function (x) { var r = w.getBoundingClientRect(); return PC.length ? Math.max(0, Math.min(PC.length - 1, Math.floor((x - r.left) / r.width * PC.length))) : -1; };
+    var go1 = function (x) { var i = at(x); if (i >= 0 && i !== cur) { cur = i; pcShow(i); if (moved && navigator.vibrate) navigator.vibrate(6); } };
+    w.addEventListener('touchstart', function (e) { moved = false; cur = PCsel; }, { passive: true });
+    w.addEventListener('touchmove', function (e) { moved = true; go1(e.touches[0].clientX); }, { passive: true });
+    w.addEventListener('touchend', function () { if (moved) { w.dataset.scrubbed = Date.now(); } });
+    w.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && e.buttons === 1) { moved = true; go1(e.clientX); } });
   }
   function reportText() {
     var R = reportData(RP), st = planStats(), cv = coverage(), L = RO ? periodRange(RP, RO).lab.toLowerCase() : ({ day: 'сьогодні ' + dt(Date.now()), week: 'тиждень', month: monthName().toLowerCase(), cycle: 'останні ' + NORM() + ' днів' })[RP];
