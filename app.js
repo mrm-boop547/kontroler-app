@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.36.0';
+  var VERSION = '0.36.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3810,7 +3810,9 @@
           '<input id="pe-ph-m" type="file" accept="image/*" multiple hidden data-kind="Лічильник"><input id="pe-ph-h" type="file" accept="image/*" multiple hidden data-kind="Будинок">' +
           '<div id="pe-photos" class="photos"></div>' +
           '<button class="btn sec" data-pe="bind" style="height:48px">' + icon('pin', 18) + 'Пересунути точку на карті</button></div>' +
-        '<div class="pe-lab">Інше</div><div class="card pe-menu" style="margin:0;box-shadow:none;padding:0"><button data-pe="bulk">' + icon('pin', 18) + 'Кілька точок навколо: змінити село або видалити</button><button data-pe="del" style="color:#B91C1C">' + icon('close', 18, 2.4) + 'Видалити точку (дубль)</button></div>' +
+        '<div class="pe-lab">Інше</div><div class="card pe-other">' +
+          '<button data-pe="bulk"><span class="po-ic">' + icon('pin', 20, 2.2) + '</span><span class="po-t"><b>Кілька точок навколо</b><small>змінити село або видалити</small></span>' + icon('right', 16, 2.4) + '</button>' +
+          '<button data-pe="del" class="po-del"><span class="po-ic">' + icon('close', 20, 2.4) + '</span><span class="po-t"><b>Видалити точку</b><small>якщо це дубль</small></span>' + icon('right', 16, 2.4) + '</button></div>' +
         '</div><div class="seals-foot"><button class="btn" data-pe="save" style="height:58px">Зберегти</button></div>';
     };
     ov.addEventListener('click', function (e) {
