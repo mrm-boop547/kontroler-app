@@ -564,3 +564,8 @@ body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
 .tg svg{flex-shrink:0}
 .tg.on{background:#111;border-color:#111;color:#fff}
 .tg.on.dg{background:#DC2626;border-color:#DC2626}
+/* село в редагуванні — акцентне: одразу видно, в якому селі точка */
+.pe-vill{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 16px;border:0;border-radius:18px;background:#111;color:#fff;font:inherit;cursor:pointer}
+.pe-vill svg{flex-shrink:0;color:#4ADE80}
+.pe-vill small{font-size:12px;color:#A1A1AA;font-weight:600}.pe-vill b{font-size:20px;font-weight:800;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pe-vill-ch{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:#D4D4D8;flex-shrink:0}.pe-vill-ch svg{color:#D4D4D8}

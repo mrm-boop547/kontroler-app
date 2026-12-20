@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.35.2';
+  var VERSION = '0.35.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -3739,7 +3739,7 @@
       var keep = ov.querySelector('#pe-s') ? { s: ov.querySelector('#pe-s').value, h: ov.querySelector('#pe-h').value, n: ov.querySelector('#pe-n').value } : { s: p.street || '', h: p.house || '', n: p.note || '' };
       ov.innerHTML = '<div class="seals-head"><button class="iconbtn" data-pe="close" aria-label="Закрити">' + icon('close', 20, 2.4) + '</button><div class="col" style="flex:1;min-width:0"><div style="font-size:20px;font-weight:800">' + esc(addr(p)) + '</div><div class="small mute">' + esc(E.v || 'Без села') + '</div></div>' +'</div>' +
         '<div class="seals-body">' +
-        '<div class="pe-lab">Адреса</div><div class="card" style="gap:10px">' + '<div class="field"><label>Село</label><button type="button" class="input selbtn" data-pe="v"><span class="' + (E.v ? '' : 'mute') + '">' + esc(E.v || 'Без села') + '</span>' + icon('down', 18, 2.4) + '</button></div>' +
+        '<div class="pe-lab">Адреса</div><div class="card" style="gap:10px">' + '<button type="button" class="pe-vill" data-pe="v" aria-label="Змінити село">' + icon('village', 22, 2.2) + '<span class="col" style="gap:0;min-width:0;flex:1;text-align:left"><small>Село</small><b>' + esc(E.v || 'Без села') + '</b></span><span class="pe-vill-ch">змінити' + icon('down', 16, 2.6) + '</span></button>' +
           '<div class="grid2" style="grid-template-columns:2fr 1fr;gap:8px"><div class="field"><label for="pe-s">Вулиця</label><input id="pe-s" class="input" value="' + esc(keep.s) + '"></div><div class="field"><label for="pe-h">Будинок</label><input id="pe-h" class="input" inputmode="numeric" data-house="1" autocomplete="off" value="' + esc(keep.h) + '"></div></div>' +'</div>' +
         '<div class="pe-lab">Доступ до лічильника</div><div class="card pe-acc"><div class="grid2" style="gap:8px">' + ST_ORDER.map(function (k) {
           return '<button class="opt' + (E.st === k ? ' on' : '') + '" data-pe="st" data-v="' + k + '" style="flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:46px;padding:0 12px">' + dotHtml(k) + '<b style="font-size:14px;white-space:nowrap">' + ST[k].label + '</b></button>';
