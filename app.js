@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.5';
+  var VERSION = '0.38.6';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2175,7 +2175,7 @@
       return { from: Date.now() - RANGE.days * 864e5, to: Infinity, lab: RANGE.days >= 365 ? 'Останній рік' : 'Останні ' + Math.round(RANGE.days / 30) + ' міс.' }; }
     if (k === 'day') { d.setDate(d.getDate() + off); e = new Date(d); e.setDate(e.getDate() + 1);
       return { from: d.getTime(), to: e.getTime(), lab: off === 0 ? 'Сьогодні' : off === -1 ? 'Вчора · ' + dt(d.getTime()) : WDN[d.getDay()] + ', ' + dt(d.getTime()) }; }
-    if (k === 'week') { d.setDate(d.getDate() - (d.getDay() + 5) % 7 + off * 7); e = new Date(d); e.setDate(e.getDate() + 7);
+    if (k === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7 + off * 7); e = new Date(d); e.setDate(e.getDate() + 7);
       return { from: d.getTime(), to: e.getTime(), lab: off === 0 ? 'Цей тиждень' : dt(d.getTime()).slice(0, 5) + '–' + dt(e.getTime() - 864e5).slice(0, 5) }; }
     d.setDate(1); d.setMonth(d.getMonth() + off); e = new Date(d); e.setMonth(e.getMonth() + 1);
     return { from: d.getTime(), to: e.getTime(), lab: MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : '') };
@@ -2229,7 +2229,27 @@
   /* графік нових точок: тиждень — 7 днів, місяць — дні місяця, 180 днів — по тижнях */
   /* графік нових точок + підсумок, середнє, прогноз; стовпчик можна натиснути (1-й тап — цифри, 2-й — відкрити цей період) */
   var PC = [], PCsel = -1, PCk = 'week';
+  /* тиждень/місяць: стрічка днів, що плавно гортається пальцем (нативна прокрутка з інерцією); дні вибраного періоду — чорні */
+  function ptsTimeline(k) {
+    var pr = periodRange(k, RO), DAY = 864e5, d0 = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); }, today0 = d0(Date.now());
+    var first = today0; S.points.forEach(function (p) { var c = String(p.created || '').slice(0, 10); if (c) { var t = new Date(c + 'T00:00').getTime(); if (t < first) first = t; } });
+    first = Math.max(first, today0 - 400 * DAY); first = Math.min(first, d0(pr.from)); /* для старих періодів — теж є дні */
+    var cnt = {}; S.points.forEach(function (p) { if (p.createdBy) { var c = String(p.created || '').slice(0, 10); cnt[c] = (cnt[c] || 0) + 1; } });
+    var B = [], WD = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+    for (var t = first; t <= today0; t += DAY) { var t0 = d0(t + 3 * 36e5), d = new Date(t0), key = dayKey(t0), inP = t0 >= pr.from && t0 < pr.to;
+      B.push({ from: t0, to: t0 + DAY, n: cnt[key] || 0, inP: inP, wd: d.getDay(), dn: d.getDate(), full: WDN[d.getDay()] + ', ' + dt(t0), L: null }); }
+    PC = B; PCk = 'tl'; PCsel = -1;
+    var inP = B.filter(function (x) { return x.inP; }), tot = inP.reduce(function (a, x) { return a + x.n; }, 0), act = inP.filter(function (x) { return x.n; }).length, avg = act ? tot / act : 0;
+    var mx = Math.max(5, Math.max.apply(null, B.map(function (x) { return x.n; }))), best = inP.reduce(function (a, x) { return x.n > (a ? a.n : -1) ? x : a; }, null);
+    var MS = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип', 'сер', 'вер', 'жов', 'лис', 'гру'];
+    var sum = '<div class="pc-sum"><span><b>' + fmt(tot) + '</b> разом</span><span><b>' + fmt(Math.round(avg)) + '</b> в середньому за робочий день</span></div>';
+    return sum + '<div class="tl-scroll" id="tl-scroll"><div class="tl-in" style="width:' + (B.length * 40) + 'px">' + B.map(function (x, i) {
+      return '<button class="tl-bar pc-bar' + (x.inP ? ' in' : '') + (x.wd === 0 || x.wd === 6 ? ' we' : '') + '" data-act="pcBar" data-i="' + i + '" aria-label="' + esc(x.full) + ': ' + x.n + '"><i class="tl-n">' + (x.n || '') + '</i><span class="tl-b"><span style="height:' + (x.n / mx * 100) + '%;' + (x === best && x.n ? 'background:#16A34A' : '') + '"></span></span><span class="tl-d">' + x.dn + '</span><span class="tl-w">' + (x.dn === 1 ? MS[new Date(x.from).getMonth()] : WD[x.wd]) + '</span></button>';
+    }).join('') + '</div></div>' +
+      '<div id="pc-tip" class="pc-tip">Гортайте пальцем · натисніть день, щоб побачити, хто скільки вніс</div>';
+  }
   function ptsChart(k) {
+    if (k === 'week' || k === 'month') return ptsTimeline(k);
     var pr = periodRange(k, RO), B = [], DAY = 864e5, d0 = function (d) { var x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
     var now = RO && k !== 'cycle' ? new Date(pr.to - DAY) : new Date(), today0 = d0(now);
     var add = function (from, to, lab, full) { var L = ptsIn(from, to); B.push({ from: from, to: to, lab: lab, full: full, n: L.length, L: L }); };
@@ -2263,14 +2283,14 @@
     var w = document.querySelector('.pc-wrap'); if (w && Date.now() - (+w.dataset.scrubbed || 0) < 400) return;
     var x = PC[i]; if (!x) return;
     if (PCsel === i) { /* другий тап — відкрити цей період */
-      var tk = PCk === 'cycle' ? (x.mon ? 'month' : 'week') : 'day', mid = x.from + (x.to - x.from) / 2, ro = 0;
+      var tk = PCk === 'cycle' ? (x.mon ? 'month' : 'week') : 'day'; if (PCk === 'tl') tk = 'day'; var mid = x.from + (x.to - x.from) / 2, ro = 0;
       for (; ro > -400; ro--) { var r = periodRange(tk, ro); if (mid >= r.from && mid < r.to) break; }
       RP = tk; RO = ro; renderReport(); window.scrollTo(0, 0); return;
     }
     pcShow(i);
   }
   function pcShow(i) {
-    var x = PC[i]; if (!x) return;
+    var x = PC[i]; if (!x) return; if (!x.L) x.L = ptsIn(x.from, x.to);
     PCsel = i; document.querySelectorAll('.pc-bar').forEach(function (b, j) { b.classList.toggle('sel', j === i); });
     var by = {}; x.L.forEach(function (p) { by[p.createdBy] = (by[p.createdBy] || 0) + 1; });
     var top = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; }).slice(0, 3).map(function (id) { return esc(id === me().id ? 'я' : (knownName(id) || 'колега').split(' ')[0]) + ' ' + by[id]; });
@@ -2374,41 +2394,13 @@
       '</div>' + tabs('villages');
     bindScrub();
   }
-  /* «барабан»: тягнеш графік убік — він їде за пальцем; відпустив далі ніж на 50 px — попередній/наступний період */
-  var SLIDE = 0;
+  /* стрічка днів: після відкриття — прокрутити так, щоб вибраний період був праворуч */
   function bindScrub() {
-    var w = document.querySelector('.pc-wrap'), ch = w && w.querySelector('.chart14'); if (!w || !ch || RP === 'day') return;
-    var canNext = RP === 'cycle' ? !!(RANGE.from && RANGE.to && RANGE.to < Date.now()) : RO < 0;
-    if (SLIDE) { ch.style.transition = 'none'; ch.style.transform = 'translateX(' + (SLIDE * 60) + '%)'; ch.style.opacity = '0'; requestAnimationFrame(function () { requestAnimationFrame(function () { ch.style.transition = 'transform .22s ease-out, opacity .22s'; ch.style.transform = ''; ch.style.opacity = ''; }); }); SLIDE = 0; }
-    var x0 = null, y0 = 0, dx = 0, horiz = null;
-    var start = function (x, y) { x0 = x; y0 = y; dx = 0; horiz = null; ch.style.transition = 'none'; };
-    var move = function (x, y, ev) {
-      if (x0 === null) return; dx = x - x0;
-      if (horiz === null && (Math.abs(dx) > 8 || Math.abs(y - y0) > 8)) horiz = Math.abs(dx) > Math.abs(y - y0);
-      if (!horiz) return; if (ev && ev.cancelable) ev.preventDefault();
-      var d = dx < 0 && !canNext ? dx * 0.25 : dx; ch.style.transform = 'translateX(' + d + 'px)';
-    };
-    var end = function () {
-      if (x0 === null) return; x0 = null; if (!horiz) { ch.style.transform = ''; return; }
-      w.dataset.scrubbed = Date.now();
-      var dir = dx > 50 ? -1 : dx < -50 && canNext ? 1 : 0;
-      ch.style.transition = 'transform .18s ease-in, opacity .18s';
-      if (!dir) { ch.style.transform = ''; return; }
-      ch.style.transform = 'translateX(' + (dir < 0 ? 60 : -60) + '%)'; ch.style.opacity = '0';
-      if (navigator.vibrate) navigator.vibrate(8);
-      setTimeout(function () {
-        if (RP === 'cycle') { var len = (RANGE.from ? (RANGE.to || Date.now()) - RANGE.from : (RANGE.days || 365) * 864e5); var pr0 = periodRange('cycle'), f = pr0.from + dir * len, t = Math.min((pr0.to === Infinity ? Date.now() : pr0.to) + dir * len, Date.now() + 864e5); RANGE = { from: f, to: t > Date.now() ? 0 : t }; }
-        else RO = Math.min(0, RO + dir);
-        SLIDE = -dir; var y = window.scrollY; renderReport(); window.scrollTo(0, y);
-      }, 170);
-    };
-    w.addEventListener('touchstart', function (e) { start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-    w.addEventListener('touchmove', function (e) { move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
-    w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
-    w.addEventListener('mousedown', function (e) { start(e.clientX, e.clientY); });
-    w.addEventListener('mousemove', function (e) { if (e.buttons === 1) move(e.clientX, e.clientY, e); });
-    w.addEventListener('mouseup', end); w.addEventListener('mouseleave', function () { if (x0 !== null) end(); });
+    var sc = document.getElementById('tl-scroll'); if (!sc) return;
+    var last = -1; PC.forEach(function (x, i) { if (x.inP) last = i; });
+    sc.scrollLeft = Math.max(0, (last + 1) * 40 - sc.clientWidth + 8);
   }
+
 
   function reportText() {
     var R = reportData(RP), st = planStats(), cv = coverage(), L = RO ? periodRange(RP, RO).lab.toLowerCase() : ({ day: 'сьогодні ' + dt(Date.now()), week: 'тиждень', month: monthName().toLowerCase(), cycle: 'останні ' + NORM() + ' днів' })[RP];

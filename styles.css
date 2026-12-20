@@ -608,3 +608,14 @@ button.sw{border:0;padding:0;cursor:pointer;flex-shrink:0}
 .ppl-btn{height:34px;padding:0 12px;gap:6px;white-space:nowrap;flex-shrink:0;font-size:13px}
 .ppl-n{background:#E4E4E7;color:#52525B;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:800}
 .pc-wrap{touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
+/* стрічка днів в аналітиці */
+.tl-scroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scroll-behavior:auto;margin:0 -4px;padding:0 4px 4px;scrollbar-width:none}.tl-scroll::-webkit-scrollbar{display:none}
+.tl-in{display:flex;height:170px}
+.tl-bar{width:40px;flex:0 0 40px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0 4px;font:inherit;cursor:pointer}
+.tl-n{font-style:normal;font-size:11px;font-weight:800;height:14px;color:#A1A1AA}.tl-bar.in .tl-n{color:#111}
+.tl-b{position:relative;flex:1;width:100%;border-radius:6px;background:#F4F4F5;overflow:hidden}
+.tl-b>span{position:absolute;left:0;right:0;bottom:0;background:#D4D4D8;border-radius:6px 6px 0 0}
+.tl-bar.in .tl-b>span{background:#111}
+.tl-d{font-size:13px;font-weight:800;color:#A1A1AA}.tl-bar.in .tl-d{color:#111}
+.tl-w{font-size:11px;font-weight:600;color:#A1A1AA;height:13px}.tl-bar.we .tl-w{color:#D4D4D8}
+.tl-bar.sel .tl-b{outline:2px solid #111;outline-offset:1px}
