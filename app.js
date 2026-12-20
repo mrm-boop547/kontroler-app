@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.2';
+  var VERSION = '0.38.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2280,8 +2280,8 @@
   /* разове правило: «А А» — це Петро Масалов (вхід під іншим іменем). Зливаємо за іменами, спільно для всіх телефонів */
   function autoAlias() {
     if (autoAlias.t && Date.now() - autoAlias.t < 60000) return; autoAlias.t = Date.now();
-    var A = S.meta.alias || {}, P = allPeople(), nm = function (id) { return String(((S.meta.peers || {})[id] || {}).name || (S.meta.names || {})[id] || knownName(id) || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
-    var aa = P.filter(function (x) { return !A[x.id] && x.id !== me().id && nm(x.id) === 'а а'; }), pe = P.filter(function (x) { return !A[x.id] && x.id !== me().id && /масалов/.test(nm(x.id)); });
+    var A = S.meta.alias || {}, P = allPeople(), nm = function (id) { return String(((S.meta.peers || {})[id] || {}).name || (S.meta.names || {})[id] || knownName(id) || '').toLowerCase().replace(/a/g, 'а').replace(/[.\s]+/g, ' ').trim(); };
+    var aa = P.filter(function (x) { return !A[x.id] && x.id !== me().id && (nm(x.id) === 'а а' || nm(x.id) === 'аа'); }), pe = P.filter(function (x) { return !A[x.id] && x.id !== me().id && /масалов/.test(nm(x.id)); });
     if (!aa.length || !pe.length) return;
     pe.sort(function (a, b) { return b.n - a.n; }); var to = pe[0].id, A2 = Object.assign({}, A), ch = false;
     aa.concat(pe.slice(1)).forEach(function (x) { if (x.id !== to && !A2[x.id]) { A2[x.id] = to; ch = true; } });
@@ -2352,7 +2352,7 @@
           '<div class="rleg">' + ST_ORDER.filter(function (s2) { return c[s2]; }).map(function (s2) { return '<span>' + dotHtml(s2) + '<b>' + c[s2] + '</b><i>' + ST[s2].label.toLowerCase() + '</i></span>'; }).join('') + '</div>' : '') +
       '</div>' +
       /* 2. хто скільки вніс */
-      '<div class="card" style="gap:2px"><div class="between" style="padding-bottom:6px"><div class="h2" style="font-size:17px">Хто скільки вніс</div><button class="chip" data-act="anaPeople" style="height:34px">' + icon('gear', 15) + 'Хто в списку' + (hidN ? ' · сховано ' + hidN : '') + '</button></div>' + who.map(function (w) {
+      '<div class="card" style="gap:2px"><div class="between" style="padding-bottom:6px;gap:10px;flex-wrap:nowrap"><div class="h2" style="font-size:17px;white-space:nowrap">Хто скільки вніс</div><button class="chip ppl-btn" data-act="anaPeople" aria-label="Хто в списку">' + icon('gear', 15) + 'Список' + (hidN ? '<span class="ppl-n">−' + hidN + '</span>' : '') + '</button></div>' + who.map(function (w) {
         var my = w.id === mid;
         return '<button class="wrow" data-act="whoMap" data-v="' + esc(w.id) + '"><div class="between"><span class="row" style="gap:8px;min-width:0"><b style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(my ? (me().name || 'Я') : whoName(w.id)) + '</b>' + (my ? '<span class="me-tag dk">я</span>' : '') + '</span><span class="row" style="gap:6px"><b style="font-size:18px">' + fmt(w.pts) + '</b>' + icon('right', 14, 2.4) + '</span></div>' +
           (w.pts || w.v ? '<span class="wbar"><span style="width:' + (w.pts / mxW * 100) + '%;background:' + (my ? '#111' : '#A1A1AA') + '"></span></span>' : '<span class="small mute" style="margin-top:-4px">за цей період точок немає</span>') + '</button>';
