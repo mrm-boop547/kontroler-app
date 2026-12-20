@@ -607,4 +607,4 @@ button.sw{border:0;padding:0;cursor:pointer;flex-shrink:0}
 .rng .chip:not(.on){background:#fff}
 .ppl-btn{height:34px;padding:0 12px;gap:6px;white-space:nowrap;flex-shrink:0;font-size:13px}
 .ppl-n{background:#E4E4E7;color:#52525B;border-radius:9px;padding:1px 6px;font-size:11px;font-weight:800}
-.pc-wrap{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.pc-wrap{touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}

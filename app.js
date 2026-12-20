@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.4';
+  var VERSION = '0.38.5';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2374,17 +2374,42 @@
       '</div>' + tabs('villages');
     bindScrub();
   }
-  /* «барабан»: ведіть пальцем по стовпчиках — цифри міняються під пальцем, з легким «тиком» на кожному */
+  /* «барабан»: тягнеш графік убік — він їде за пальцем; відпустив далі ніж на 50 px — попередній/наступний період */
+  var SLIDE = 0;
   function bindScrub() {
-    var w = document.querySelector('.pc-wrap'); if (!w) return;
-    var cur = -1, moved = false;
-    var at = function (x) { var r = w.getBoundingClientRect(); return PC.length ? Math.max(0, Math.min(PC.length - 1, Math.floor((x - r.left) / r.width * PC.length))) : -1; };
-    var go1 = function (x) { var i = at(x); if (i >= 0 && i !== cur) { cur = i; pcShow(i); if (moved && navigator.vibrate) navigator.vibrate(6); } };
-    w.addEventListener('touchstart', function (e) { moved = false; cur = PCsel; }, { passive: true });
-    w.addEventListener('touchmove', function (e) { moved = true; go1(e.touches[0].clientX); }, { passive: true });
-    w.addEventListener('touchend', function () { if (moved) { w.dataset.scrubbed = Date.now(); } });
-    w.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && e.buttons === 1) { moved = true; go1(e.clientX); } });
+    var w = document.querySelector('.pc-wrap'), ch = w && w.querySelector('.chart14'); if (!w || !ch || RP === 'day') return;
+    var canNext = RP === 'cycle' ? !!(RANGE.from && RANGE.to && RANGE.to < Date.now()) : RO < 0;
+    if (SLIDE) { ch.style.transition = 'none'; ch.style.transform = 'translateX(' + (SLIDE * 60) + '%)'; ch.style.opacity = '0'; requestAnimationFrame(function () { requestAnimationFrame(function () { ch.style.transition = 'transform .22s ease-out, opacity .22s'; ch.style.transform = ''; ch.style.opacity = ''; }); }); SLIDE = 0; }
+    var x0 = null, y0 = 0, dx = 0, horiz = null;
+    var start = function (x, y) { x0 = x; y0 = y; dx = 0; horiz = null; ch.style.transition = 'none'; };
+    var move = function (x, y, ev) {
+      if (x0 === null) return; dx = x - x0;
+      if (horiz === null && (Math.abs(dx) > 8 || Math.abs(y - y0) > 8)) horiz = Math.abs(dx) > Math.abs(y - y0);
+      if (!horiz) return; if (ev && ev.cancelable) ev.preventDefault();
+      var d = dx < 0 && !canNext ? dx * 0.25 : dx; ch.style.transform = 'translateX(' + d + 'px)';
+    };
+    var end = function () {
+      if (x0 === null) return; x0 = null; if (!horiz) { ch.style.transform = ''; return; }
+      w.dataset.scrubbed = Date.now();
+      var dir = dx > 50 ? -1 : dx < -50 && canNext ? 1 : 0;
+      ch.style.transition = 'transform .18s ease-in, opacity .18s';
+      if (!dir) { ch.style.transform = ''; return; }
+      ch.style.transform = 'translateX(' + (dir < 0 ? 60 : -60) + '%)'; ch.style.opacity = '0';
+      if (navigator.vibrate) navigator.vibrate(8);
+      setTimeout(function () {
+        if (RP === 'cycle') { var len = (RANGE.from ? (RANGE.to || Date.now()) - RANGE.from : (RANGE.days || 365) * 864e5); var pr0 = periodRange('cycle'), f = pr0.from + dir * len, t = Math.min((pr0.to === Infinity ? Date.now() : pr0.to) + dir * len, Date.now() + 864e5); RANGE = { from: f, to: t > Date.now() ? 0 : t }; }
+        else RO = Math.min(0, RO + dir);
+        SLIDE = -dir; var y = window.scrollY; renderReport(); window.scrollTo(0, y);
+      }, 170);
+    };
+    w.addEventListener('touchstart', function (e) { start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    w.addEventListener('touchmove', function (e) { move(e.touches[0].clientX, e.touches[0].clientY, e); }, { passive: false });
+    w.addEventListener('touchend', end); w.addEventListener('touchcancel', end);
+    w.addEventListener('mousedown', function (e) { start(e.clientX, e.clientY); });
+    w.addEventListener('mousemove', function (e) { if (e.buttons === 1) move(e.clientX, e.clientY, e); });
+    w.addEventListener('mouseup', end); w.addEventListener('mouseleave', function () { if (x0 !== null) end(); });
   }
+
   function reportText() {
     var R = reportData(RP), st = planStats(), cv = coverage(), L = RO ? periodRange(RP, RO).lab.toLowerCase() : ({ day: 'сьогодні ' + dt(Date.now()), week: 'тиждень', month: monthName().toLowerCase(), cycle: 'останні ' + NORM() + ' днів' })[RP];
     return ['Звіт контролера' + (me().name ? ' ' + me().name : '') + ' · ' + L,
