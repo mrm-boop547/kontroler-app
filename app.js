@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.35.0';
+  var VERSION = '0.35.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -15,6 +15,9 @@
   var TAGS = [['dog', 'Собака'], ['eve', 'Після 18:00'], ['wk', 'На вихідних'], ['cam', 'Камера'], ['facade', 'На фасаді'],
     ['call', 'Дзвонити'], ['jur', 'Юридичний'], ['summer', 'Лише влітку'], ['owner', 'Тільки з власником'], ['ruin', 'Аварійний будинок'], ['bad', 'Неадекватний споживач'], ['bio', 'Біологічна небезпека'], ['theft', 'Крадіжка електроенергії']];
   var TAGNAME = {}; TAGS.forEach(function (t) { TAGNAME[t[0]] = t[1]; });
+  /* мітки в редагуванні — трьома групами; [назва, небезпечна (червона, коли вибрана), мітки] */
+  var TAG_GROUPS = [['Обережно', true, ['dog', 'cam', 'bad', 'bio']], ['Коли застати', false, ['eve', 'wk', 'summer', 'owner', 'call']], ['Де лічильник', false, ['facade']]];
+  var TAG_SHORT = { bad: 'Неадекватний', bio: 'Біонебезпека', owner: 'З власником' };
   /* юридичні споживачі: фіолетові на карті, як у MAPS.ME; доступ (зелений/жовтий/червоний) лишається в картці */
   var JUR = '#7C3AED';
   function isJur(p) { return (p.tags || []).indexOf('jur') >= 0; }
@@ -139,7 +142,7 @@
   function icon(name, size, sw) {
     size = size || 20; sw = sw || 2.2;
     var P = {
-      back: '<path d="M15 18l-6-6 6-6"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/><path d="M3 3l18 18"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      back: '<path d="M15 18l-6-6 6-6"/>', case: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>', power: '<path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/><path d="M3 3l18 18"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
       db: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
       down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 18l6-6-6-6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', go: '<path d="M7 17L17 7M9 7h8v8"/>',
@@ -3740,13 +3743,13 @@
         '<div class="pe-lab">Доступ до лічильника</div><div class="card pe-acc"><div class="grid2" style="gap:8px">' + ST_ORDER.map(function (k) {
           return '<button class="opt' + (E.st === k ? ' on' : '') + '" data-pe="st" data-v="' + k + '" style="flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:46px;padding:0 12px">' + dotHtml(k) + '<b style="font-size:14px;white-space:nowrap">' + ST[k].label + '</b></button>';
         }).join('') + '</div></div>' +
-        '<div class="pe-lab between">Особливості точки' + infoBtn('ptflags') + '</div><div class="card pe-feat"><button class="opt' + (E.tags.indexOf('jur') >= 0 ? ' on jur' : '') + '" data-pe="tag" data-v="jur" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span class="dot" style="background:' + JUR + '"></span><b style="font-size:15px">Юридичний споживач</b></span><span class="sw' + (E.tags.indexOf('jur') >= 0 ? ' on' : '') + '"></span></button>' +
-          '<button class="opt' + (E.off ? ' on' : '') + '" data-pe="off" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><svg width="18" height="18" viewBox="0 0 33 33" aria-hidden="true" style="flex-shrink:0"><circle cx="16.5" cy="16.5" r="14.5" fill="#111" stroke="#fff" stroke-width="2.5"/><path d="M11.3 12.9A6.5 6.5 0 1 0 21.7 12.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M16.5 8v7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg><b style="font-size:15px">Лічильник відключено</b></span><span class="sw' + (E.off ? ' on' : '') + '"></span></button>' +
+        '<div class="pe-lab between">Особливості точки' + infoBtn('ptflags') + '</div><div class="card pe-feat"><button class="opt' + (E.tags.indexOf('jur') >= 0 ? ' on jur' : '') + '" data-pe="tag" data-v="jur" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:12px">' + '<span class="fico" style="background:#EDE9FE;color:#7C3AED">' + icon('case', 17, 2.4) + '</span>' + '<b style="font-size:15px">Юридичний споживач</b></span><span class="sw' + (E.tags.indexOf('jur') >= 0 ? ' on' : '') + '"></span></button>' +
+          '<button class="opt' + (E.off ? ' on' : '') + '" data-pe="off" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:12px">' + '<span class="fico" style="background:#111;color:#fff">' + icon('power', 17, 2.6) + '</span>' + '<b style="font-size:15px">Лічильник відключено</b></span><span class="sw' + (E.off ? ' on' : '') + '"></span></button>' +
           /* аварійний будинок — такий самий перемикач, як юридичний і відключений */
-          '<button class="opt' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="ruin" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span style="color:#DC2626;display:flex">' + icon('alert', 16, 2.6) + '</span><b style="font-size:15px">Аварійний будинок</b></span><span class="sw' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '"></span></button>' +
-          '<button class="opt' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="theft" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span style="color:#DC2626;display:flex">' + icon('bolt', 16, 2.6) + '</span><b style="font-size:15px">Крадіжка електроенергії</b></span><span class="sw' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '"></span></button>' +
+          '<button class="opt' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="ruin" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:12px">' + '<span class="fico" style="background:#FEE2E2;color:#DC2626">' + icon('alert', 17, 2.4) + '</span>' + '<b style="font-size:15px">Аварійний будинок</b></span><span class="sw' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '"></span></button>' +
+          '<button class="opt' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="theft" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:12px">' + '<span class="fico" style="background:#FEE2E2;color:#DC2626">' + icon('bolt', 17, 2.4) + '</span>' + '<b style="font-size:15px">Крадіжка електроенергії</b></span><span class="sw' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '"></span></button>' +
           (E.tags.indexOf('theft') >= 0 ? '<div class="col" style="gap:6px;padding:10px 0 4px"><input id="pe-th" class="input" placeholder="Що виявлено: наброс, обхід лічильника, зірвана пломба" value="' + esc(E.theftNote) + '"><span class="small" style="color:#B45309;font-weight:700">Зробіть фото доказу: кнопки «Лічильник» і «Будинок» нижче</span></div>' : '') +
-          '<div class="pe-sub"><div class="pe-subh">Ще про лічильник</div>' + '<div class="tags">' + TAGS.filter(function (t) { return t[0] !== 'jur' && t[0] !== 'ruin' && t[0] !== 'theft'; }).map(function (t) { return '<button class="tag' + (E.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-pe="tag" data-v="' + t[0] + '">' + tagIco(t[0]) + t[1] + '</button>'; }).join('') + '</div></div>' +
+          TAG_GROUPS.map(function (gr) { return '<div class="tg-lab">' + gr[0] + '</div><div class="tg-wrap">' + gr[2].map(function (t) { var on = E.tags.indexOf(t) >= 0; return '<button class="tg' + (on ? ' on' + (gr[1] ? ' dg' : '') : '') + '" data-pe="tag" data-v="' + t + '" aria-pressed="' + on + '">' + (on ? '' : tagIco(t)) + (TAG_SHORT[t] || TAGNAME[t]) + '</button>'; }).join('') + '</div>'; }).join('') +
           '</div>' +
         '<div class="pe-lab">Як знайти</div><div class="card"><textarea id="pe-n" class="input" placeholder="Орієнтир: колір хвіртки, де лічильник, коли вдома">' + esc(keep.n) + '</textarea>' +
           '<div class="grid2" style="gap:8px"><label class="btn sec" for="pe-ph-m" style="height:50px">' + icon('camera', 18) + 'Лічильник</label><label class="btn sec" for="pe-ph-h" style="height:50px">' + icon('camera', 18) + 'Будинок</label></div>' +
