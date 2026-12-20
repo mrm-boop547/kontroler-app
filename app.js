@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.36.1';
+  var VERSION = '0.36.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2846,7 +2846,8 @@
     if (S.focusSearch) { S.focusSearch = false; aq.focus(); }
   }
   function mapSeg(cur) {
-    return '<div class="mseg" role="tablist"><a href="#map" class="' + (cur === 'map' ? 'on' : '') + '" data-act="mapTab" data-v="map">' + icon('nav', 16) + 'Маршрут</a><a href="#all" class="' + (cur === 'all' ? 'on' : '') + '" data-act="mapTab" data-v="all">' + icon('pin', 16) + 'Усі</a></div>';
+    /* перемикач без рамки: темна напівпрозора основа, біла плашка з'їжджає під вибраний пункт */
+    return '<div class="mseg mseg2 ' + (cur === 'all' ? 'r' : 'l') + '" role="tablist"><span class="mseg-th"></span><a href="#map" class="' + (cur === 'map' ? 'on' : '') + '" data-act="mapTab" data-v="map">' + icon('nav', 16) + 'Маршрут</a><a href="#all" class="' + (cur === 'all' ? 'on' : '') + '" data-act="mapTab" data-v="all">' + icon('pin', 16) + 'Усі</a></div>';
   }
   function fabsHtml(route) {
     var lay = S.meta.layer || 'scheme';
@@ -4611,7 +4612,10 @@
       case 'simpleMode': (function () { var on = !S.meta.simple; setMeta('simple', on).then(function () { if (on && (S.meta.layer || 'scheme') !== 'sat') { if (map) setLayer('sat'); else setMeta('layer', 'sat'); } toast(on ? 'Простий режим увімкнено' : 'Звичайний режим'); render(); }); })(); break;
       case 'aqStreet': (function () { var b = AQ_ST[el.getAttribute('data-v')]; AQ = ''; S.sel = null; renderAll.fitNext = false; renderMap.fitNext = false; render(); if (b && map) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 80, maxZoom: 17.5, duration: 600 }); })(); break;
       case 'aqVillage': AQ = ''; setMeta('village', el.getAttribute('data-v')).then(function () { S.route = null; S.sel = null; S.filter = null; renderMap.fitNext = true; go('#map'); }); break;
-      case 'mapTab': e.preventDefault(); S.sel = null; renderMap.fitNext = false; renderAll.fitNext = false; go('#' + el.getAttribute('data-v')); break;
+      case 'mapTab': e.preventDefault(); (function () { var v = el.getAttribute('data-v'), sg = el.closest('.mseg'); if (el.classList.contains('on')) return;
+        S.sel = null; renderMap.fitNext = false; renderAll.fitNext = false;
+        /* спершу плашка з'їжджає (0,28 с), потім перемикаємо екран */
+        if (sg) { sg.classList.remove('l', 'r'); sg.classList.add(v === 'all' ? 'r' : 'l'); sg.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a === el); }); setTimeout(function () { go('#' + v); }, 260); } else go('#' + v); })(); break;
       case 'crewN': var cn = parseInt(prompt('Скільки контролерів працює на дільниці?', crew()), 10); if (cn > 0 && cn < 100) shareSet('crewN', cn).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); var f = document.querySelector('.cv details'); if (f) f.open = true; }); break;
       case 'delVillage': delVillage(el.getAttribute('data-v')); break;
       case 'info': showInfo(el.getAttribute('data-v')); break;
