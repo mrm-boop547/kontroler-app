@@ -552,12 +552,15 @@ body.maponly .card.visit,body.maponly .vbtn,body.maponly #r-miss,body.maponly .f
 .qa-save{height:64px;font-size:19px}
 .sm-adv{background:#fff;border-radius:24px;padding:16px}.sm-adv summary{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px;color:#52525B;cursor:pointer;list-style:none}.sm-adv summary::-webkit-details-marker{display:none}
 body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
-/* особливості точки: іконки в кружках і мітки групами */
-.fico{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
-.tg-lab{font-size:13px;font-weight:700;color:#71717A;margin:14px 0 8px}
-.tg-wrap{display:flex;flex-wrap:wrap;gap:8px}
-.tg{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;border:1.5px solid #E4E4E7;background:#fff;color:#111;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.tg .tico{margin-right:0}
+/* особливості точки — як у макеті: легкі рядки, малі контурні іконки, мітки 34px */
+.fico{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+#pe-ov .pe-feat>.opt{min-height:52px!important}
+#pe-ov .pe-feat>.opt b{font-size:15px!important;font-weight:600!important}
+#pe-ov .pe-feat>.opt .row{gap:10px!important}
+#pe-ov .pe-feat .sw{width:44px;height:26px}#pe-ov .pe-feat .sw::after{width:20px;height:20px}#pe-ov .pe-feat .sw.on::after{left:21px}
+.tg-lab{font-size:12px;font-weight:500;color:#71717A;margin:14px 0 6px}
+.tg-wrap{display:flex;flex-wrap:wrap;gap:6px}
+.tg{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;border:1.5px solid #E4E4E7;background:#fff;color:#111;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.tg svg{flex-shrink:0}
 .tg.on{background:#111;border-color:#111;color:#fff}
 .tg.on.dg{background:#DC2626;border-color:#DC2626}
-.tg.on::before{content:"✓";font-weight:800;margin-right:2px}
