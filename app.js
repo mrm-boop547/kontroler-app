@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.1';
+  var VERSION = '0.38.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2277,6 +2277,16 @@
     var cnt = {}; S.points.forEach(function (p) { if (p.createdBy) { ids.push(p.createdBy); cnt[p.createdBy] = (cnt[p.createdBy] || 0) + 1; } });
     var seen = {}, out = []; ids.forEach(function (id) { if (id && !seen[id]) { seen[id] = 1; out.push({ id: id, n: cnt[id] || 0 }); } }); return out;
   }
+  /* разове правило: «А А» — це Петро Масалов (вхід під іншим іменем). Зливаємо за іменами, спільно для всіх телефонів */
+  function autoAlias() {
+    if (autoAlias.t && Date.now() - autoAlias.t < 60000) return; autoAlias.t = Date.now();
+    var A = S.meta.alias || {}, P = allPeople(), nm = function (id) { return String(((S.meta.peers || {})[id] || {}).name || (S.meta.names || {})[id] || knownName(id) || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var aa = P.filter(function (x) { return !A[x.id] && x.id !== me().id && nm(x.id) === 'а а'; }), pe = P.filter(function (x) { return !A[x.id] && x.id !== me().id && /масалов/.test(nm(x.id)); });
+    if (!aa.length || !pe.length) return;
+    pe.sort(function (a, b) { return b.n - a.n; }); var to = pe[0].id, A2 = Object.assign({}, A), ch = false;
+    aa.concat(pe.slice(1)).forEach(function (x) { if (x.id !== to && !A2[x.id]) { A2[x.id] = to; ch = true; } });
+    if (ch) shareSet('alias', A2).then(function () { scheduleSync(); });
+  }
   function peopleSheet() {
     var old = document.getElementById('ppl-ov'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'ppl-ov'; ov.className = 'qa-ov';
@@ -2311,6 +2321,7 @@
     draw(); document.body.appendChild(ov);
   }
   function renderReport() {
+    autoAlias();
     var R = reportData(RP), pr = periodRange(RP, RO), mid = me().id;
     var newP = ptsIn(pr.from, pr.to), c = counts(newP);
     /* порівняння з попереднім таким самим періодом */
@@ -4545,6 +4556,7 @@
       '</div>';
   }
   function settingsBody(inMe) {
+    autoAlias();
     var persisted = S.meta._persist, peers = S.meta.peers || {}, off = S.meta.offline, nd = NORM();
     var mine = S.visits.filter(function (v) { return v.by === me().id || !v.by; }).length;
     var sec = function (t) { return '<div class="small mute" style="padding:8px 4px 0;font-size:13px">' + t + '</div>'; };
