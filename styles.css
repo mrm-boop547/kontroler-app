@@ -584,7 +584,7 @@ body.simple #toast{top:calc(20px + env(safe-area-inset-top, 0px));bottom:auto}
 .mseg.mseg2{display:grid;grid-template-columns:1fr 1fr;position:relative;background:rgba(17,17,17,.72);box-shadow:0 6px 20px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .mseg2 a{position:relative;z-index:1;color:#E4E4E7;font-weight:700;flex:1 1 0;justify-content:center;transition:color .25s}
 .mseg2 a.on{background:none;color:#111}
-.mseg2 .mseg-th{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:20px;background:#fff;transition:transform .32s cubic-bezier(.3,1.4,.5,1)}
+.mseg2 .mseg-th{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:20px;background:#fff;transition:transform .14s ease-out}
 .mseg2.r .mseg-th{transform:translateX(100%)}
 /* тінь під ВИБРАНИМ елементом (вкладка, сегмент, мітка, плашка перемикача) — одна й та сама скрізь, без об'єму на самій кнопці */
 :root{--sel-sh:0 6px 14px -4px rgba(0,0,0,.35),0 2px 4px rgba(0,0,0,.08)}

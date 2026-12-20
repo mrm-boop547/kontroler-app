@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.36.3';
+  var VERSION = '0.36.4';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -4614,8 +4614,8 @@
       case 'aqVillage': AQ = ''; setMeta('village', el.getAttribute('data-v')).then(function () { S.route = null; S.sel = null; S.filter = null; renderMap.fitNext = true; go('#map'); }); break;
       case 'mapTab': e.preventDefault(); (function () { var v = el.getAttribute('data-v'), sg = el.closest('.mseg'); if (el.classList.contains('on')) return;
         S.sel = null; renderMap.fitNext = false; renderAll.fitNext = false;
-        /* спершу плашка з'їжджає (0,28 с), потім перемикаємо екран */
-        if (sg) { sg.classList.remove('l', 'r'); sg.classList.add(v === 'all' ? 'r' : 'l'); sg.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a === el); }); setTimeout(function () { go('#' + v); }, 260); } else go('#' + v); })(); break;
+        /* перемикаємо одразу, без затримки */
+        if (sg) { sg.classList.remove('l', 'r'); sg.classList.add(v === 'all' ? 'r' : 'l'); sg.querySelectorAll('a').forEach(function (a) { a.classList.toggle('on', a === el); }); go('#' + v); } else go('#' + v); })(); break;
       case 'crewN': var cn = parseInt(prompt('Скільки контролерів працює на дільниці?', crew()), 10); if (cn > 0 && cn < 100) shareSet('crewN', cn).then(function () { var y = window.scrollY; render(); window.scrollTo(0, y); var f = document.querySelector('.cv details'); if (f) f.open = true; }); break;
       case 'delVillage': delVillage(el.getAttribute('data-v')); break;
       case 'info': showInfo(el.getAttribute('data-v')); break;
