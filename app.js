@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.34.1';
+  var VERSION = '0.35.0';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -13,7 +13,7 @@
   };
   var ST_ORDER = ['g', 'y', 'r', 'n'];
   var TAGS = [['dog', 'Собака'], ['eve', 'Після 18:00'], ['wk', 'На вихідних'], ['cam', 'Камера'], ['facade', 'На фасаді'],
-    ['call', 'Дзвонити'], ['jur', 'Юридичний'], ['summer', 'Лише влітку'], ['owner', 'Тільки з власником'], ['ruin', 'Аварійний будинок'], ['bad', 'Неадекватний споживач'], ['bio', 'Біологічна небезпека']];
+    ['call', 'Дзвонити'], ['jur', 'Юридичний'], ['summer', 'Лише влітку'], ['owner', 'Тільки з власником'], ['ruin', 'Аварійний будинок'], ['bad', 'Неадекватний споживач'], ['bio', 'Біологічна небезпека'], ['theft', 'Крадіжка електроенергії']];
   var TAGNAME = {}; TAGS.forEach(function (t) { TAGNAME[t[0]] = t[1]; });
   /* юридичні споживачі: фіолетові на карті, як у MAPS.ME; доступ (зелений/жовтий/червоний) лишається в картці */
   var JUR = '#7C3AED';
@@ -134,11 +134,12 @@
     return '';
   }
   function isRuin(p) { return (p.tags || []).indexOf('ruin') >= 0; }
+  function isTheft(p) { return (p.tags || []).indexOf('theft') >= 0; }
   function addr(p) { return addr0(p) + (isOff(p) ? ' (відключено)' : ''); }
   function icon(name, size, sw) {
     size = size || 20; sw = sw || 2.2;
     var P = {
-      back: '<path d="M15 18l-6-6 6-6"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+      back: '<path d="M15 18l-6-6 6-6"/>', bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/><path d="M3 3l18 18"/>', alert: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/>', streets: '<path d="M12 2v20"/><path d="M12 4h6l2.5 2.5L18 9h-6"/><path d="M12 12H6l-2.5 2.5L6 17h6"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
       db: '<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/>',
       gear: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
       down: '<path d="M6 9l6 6 6-6"/>', right: '<path d="M9 18l6-6-6-6"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', go: '<path d="M7 17L17 7M9 7h8v8"/>',
@@ -390,6 +391,7 @@
   function ruinMark(p) {
     var on = (p.tags || []).indexOf('ruin') >= 0;
     if (on && !p.ruinTs) { p.ruinTs = Date.now(); p.status = 'n'; } else if (!on && p.ruinTs) delete p.ruinTs;
+    var th = isTheft(p); if (th && !p.theftTs) p.theftTs = Date.now(); else if (!th && p.theftTs) { delete p.theftTs; delete p.theftNote; }
   }
   function savePoint(p) { ruinMark(p); p.updated = Date.now(); p.by = me().id; scheduleSync(); return put('points', p); }
   function newVisit(o) { o.ts = o.ts || Date.now(); o.by = me().id; o.uid = dev() + '-' + o.ts.toString(36); scheduleSync(); return o; }
@@ -669,7 +671,7 @@
     if (!S.points.size && name !== 'settings') return renderEmpty();
     /* без входу контролера працювати не можна: кожен візит і кожна точка записуються на когось */
     if (!me().login && name !== 'settings') return renderLogin();
-    var f = { home: renderHome, map: renderMap, all: renderAll, card: renderRead, visit: function (id) { location.replace('#card/' + id); }, read: renderRead, village: renderVillage, brigade: renderBrigade, bind: renderBind, villages: renderVillages,
+    var f = { home: renderHome, map: renderMap, all: renderAll, card: renderRead, visit: function (id) { location.replace('#card/' + id); }, read: renderRead, village: renderVillage, brigade: renderBrigade, theft: renderTheft, bind: renderBind, villages: renderVillages,
       list: function () { S.focusSearch = true; location.replace('#all'); }, profile: renderProfile, queue: renderQueue, settings: renderSettings, me: renderMe, login: renderLogin, plan: renderPlan, sectors: renderSectors, report: renderReport }[name] || renderHome;
     f(arg);
     window.scrollTo(0, 0);
@@ -933,7 +935,7 @@
     var pts = []; S.points.forEach(function (p) { if (p.updated || (p.src && p.src !== 'MAPS.ME')) pts.push(p); });
     return { type: 'kontroler-sync', v: 1, app: VERSION, from: Object.assign({}, me(), { device: dev(), inst: inst() }), exported: Date.now(), month: monthKey(),
       points: pts, visits: S.visits.map(function (v) { var c = Object.assign({}, v); delete c.id; return c; }), deleted: S.meta.deleted || {},
-      idAlias: S.meta.idAlias || {}, peersHidden: S.meta.peersHidden || {}, peersShown: S.meta.peersShown || {}, extraVillages: S.meta.extraVillages || [], deletedVillages: S.meta.deletedVillages || {}, villAdded: S.meta.villAdded || {}, names: namesBook(), brigade: S.meta.brigade || {}, merged: S.meta.merged || {}, peers: S.meta.peers || {}, plan: S.meta.plan || null, splits: S.meta.splits || {}, shared: (function () { var o = {}; SHARED.forEach(function (k) { if (S.meta[k] != null) o[k] = S.meta[k]; }); return o; })(), sharedTs: S.meta.sharedTs || {} };
+      idAlias: S.meta.idAlias || {}, peersHidden: S.meta.peersHidden || {}, peersShown: S.meta.peersShown || {}, extraVillages: S.meta.extraVillages || [], deletedVillages: S.meta.deletedVillages || {}, villAdded: S.meta.villAdded || {}, names: namesBook(), brigade: S.meta.brigade || {}, theft: S.meta.theft || {}, merged: S.meta.merged || {}, peers: S.meta.peers || {}, plan: S.meta.plan || null, splits: S.meta.splits || {}, shared: (function () { var o = {}; SHARED.forEach(function (k) { if (S.meta[k] != null) o[k] = S.meta[k]; }); return o; })(), sharedTs: S.meta.sharedTs || {} };
   }
   function exportSync() {
     if (!me().login) return go('#login');
@@ -999,6 +1001,7 @@
       var vad = Object.assign({}, S.meta.villAdded || {}); Object.keys(d.villAdded || {}).forEach(function (v) { if (!vad[v] || vad[v] < d.villAdded[v]) vad[v] = d.villAdded[v]; }); jobs0.push(setMeta('villAdded', vad));
       var exv = (S.meta.extraVillages || []).filter(function (v) { return !villDel(v, dvs, vad); }); (d.extraVillages || []).forEach(function (v) { if (exv.indexOf(v) < 0 && !villDel(v, dvs, vad)) exv.push(v); });
       var brg = Object.assign({}, S.meta.brigade || {}); Object.keys(d.brigade || {}).forEach(function (k) { if (!brg[k] || (d.brigade[k].ts || 0) > (brg[k].ts || 0)) brg[k] = d.brigade[k]; }); jobs0.push(setMeta('brigade', brg));
+      var thm = Object.assign({}, S.meta.theft || {}); Object.keys(d.theft || {}).forEach(function (k) { if (!thm[k] || (d.theft[k].ts || 0) > (thm[k].ts || 0)) thm[k] = d.theft[k]; }); jobs0.push(setMeta('theft', thm));
       /* спільні налаштування: беремо новіші; план ще й за полем updated (для старих версій) */
       var sts = Object.assign({}, S.meta.sharedTs || {}), dts = d.sharedTs || {}, sh = d.shared || {}, shCh = false;
       if (d.plan && !sh.plan) { sh = Object.assign({}, sh, { plan: d.plan }); dts = Object.assign({}, dts, { plan: d.plan.updated || 0 }); }
@@ -1744,7 +1747,7 @@
         '<a href="#all" class="hmap">' + icon('pin', 18) + 'Наносити точки на карту</a>' +
       '</div>' +
       /* 2. що потребує уваги — лише коли є */
-      (bN ? brigadeCard() : '') +
+      (bN ? brigadeCard() : '') + theftCard(false) +
       /* 3. підготовка — дві плитки */
       '<div class="htiles">' +
         tile('#plan', 'list', 'План', p0 ? esc(p0.villages.length + ' ' + plural(p0.villages.length, 'село', 'села', 'сіл')) + (planStats() ? ' · ' + pct(planStats().done, planStats().act) + '%' : '') : 'не задано на ' + monthName().toLowerCase(), !p0) +
@@ -2392,6 +2395,7 @@
     mkb('b-dog', '#DC2626', function (g) { g.beginPath(); g.ellipse(27, 32, 7.5, 6.3, 0, 0, Math.PI * 2); g.fill(); [[17.5, 23.5, 3], [23, 17.5, 3.1], [31, 17.5, 3.1], [36.5, 23.5, 3]].forEach(function (t) { g.beginPath(); g.arc(t[0], t[1], t[2], 0, Math.PI * 2); g.fill(); }); });
     mkb('b-cam', '#DC2626', function (g) { g.beginPath(); g.roundRect ? g.roundRect(14, 19, 26, 18, 4) : g.rect(14, 19, 26, 18); g.fill(); g.beginPath(); g.rect(22, 15, 10, 5); g.fill(); g.beginPath(); g.arc(27, 28, 5, 0, Math.PI * 2); g.fillStyle = '#DC2626'; g.fill(); });
     mkb('b-bio', '#B91C1C', function (g) { g.lineWidth = 3; [[27, 20], [21, 31], [33, 31]].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 6.5, 0, Math.PI * 2); g.stroke(); }); });
+    mkb('b-theft', '#DC2626', function (g) { g.lineWidth = 0; g.beginPath(); g.moveTo(30, 12); g.lineTo(18, 30); g.lineTo(26, 30); g.lineTo(23, 42); g.lineTo(36, 24); g.lineTo(28, 24); g.closePath(); g.fill(); g.lineWidth = 3.5; g.strokeStyle = '#DC2626'; g.beginPath(); g.moveTo(14, 14); g.lineTo(40, 40); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(16, 13); g.lineTo(41, 38); g.stroke(); });
     mkb('b-off', '#111111', function (g) { g.lineWidth = 4; g.beginPath(); g.arc(27, 29, 9, -Math.PI * 0.3, Math.PI * 1.3); g.stroke(); g.beginPath(); g.moveTo(27, 15); g.lineTo(27, 26); g.stroke(); });
   }
   function addLayers() {
@@ -2488,7 +2492,7 @@
     /* значок мітки торкається голівки шпильки зовні (під 45°): праворуч — небезпека (червоний), ліворуч — відключено (чорний) */
     map.addLayer({ id: 'pts-badge', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]]], layout: {
       'icon-size': ['coalesce', ['get', 'k'], 1],
-      'icon-image': ['case', ['==', ['get', 'ruin'], true], 'b-ruin', ['match', ['get', 'dng'], 'bio', 'b-bio', 'bad', 'b-bad', 'dog', 'b-dog', 'b-cam']],
+      'icon-image': ['case', ['==', ['get', 'ruin'], true], 'b-ruin', ['match', ['get', 'dng'], 'theft', 'b-theft', 'bio', 'b-bio', 'bad', 'b-bad', 'dog', 'b-dog', 'b-cam']],
       'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [18.5, -44.5]], ['literal', [16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': OPA } });
     map.addLayer({ id: 'pts-badge-off', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['==', ['get', 'off'], true]], layout: {
@@ -2579,7 +2583,7 @@
       var cvv = vstate(p); if (cvv && mapMode === 'route' && !S.filter) dim = false; /* відвідані не гасимо: видно, де вже був */
       var fa = !!TT && !TT[p.id] && p.id !== S.sel && !num;
       var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: SFl || S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
-      var dg0 = isDanger(p); if (dg0) pr.dng = dg0;
+      var dg0 = isTheft(p) ? 'theft' : isDanger(p); if (dg0) pr.dng = dg0;
       var vs0 = vstate(p); if (vs0) pr.vr = vs0;
       feats.push({ type: 'Feature', geometry: g, properties: pr });
       if (!dim || (mapMode === 'route' && !S.filter)) lbl.push({ type: 'Feature', geometry: g, properties: { h: (p.house || '') + (isOff(p) ? ' · відкл.' : ''), a: addr(p) } });
@@ -3725,7 +3729,7 @@
   }
   function openPointEditor(id) {
     var p = S.points.get(id); if (!p) return;
-    var E = { menu: false, addr: false, st: p.status, v: p.village || '', off: isOff(p), tags: (p.tags || []).slice() };
+    var E = { theftNote: p.theftNote || '', menu: false, addr: false, st: p.status, v: p.village || '', off: isOff(p), tags: (p.tags || []).slice() };
     var ov = document.createElement('div'); ov.id = 'pe-ov'; ov.className = 'seals-ov';
     var draw = function () {
       var keep = ov.querySelector('#pe-s') ? { s: ov.querySelector('#pe-s').value, h: ov.querySelector('#pe-h').value, n: ov.querySelector('#pe-n').value } : { s: p.street || '', h: p.house || '', n: p.note || '' };
@@ -3740,7 +3744,9 @@
           '<button class="opt' + (E.off ? ' on' : '') + '" data-pe="off" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><svg width="18" height="18" viewBox="0 0 33 33" aria-hidden="true" style="flex-shrink:0"><circle cx="16.5" cy="16.5" r="14.5" fill="#111" stroke="#fff" stroke-width="2.5"/><path d="M11.3 12.9A6.5 6.5 0 1 0 21.7 12.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M16.5 8v7" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg><b style="font-size:15px">Лічильник відключено</b></span><span class="sw' + (E.off ? ' on' : '') + '"></span></button>' +
           /* аварійний будинок — такий самий перемикач, як юридичний і відключений */
           '<button class="opt' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="ruin" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span style="color:#DC2626;display:flex">' + icon('alert', 16, 2.6) + '</span><b style="font-size:15px">Аварійний будинок</b></span><span class="sw' + (E.tags.indexOf('ruin') >= 0 ? ' on ruin' : '') + '"></span></button>' +
-          '<div class="pe-sub"><div class="pe-subh">Ще про лічильник</div>' + '<div class="tags">' + TAGS.filter(function (t) { return t[0] !== 'jur' && t[0] !== 'ruin'; }).map(function (t) { return '<button class="tag' + (E.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-pe="tag" data-v="' + t[0] + '">' + tagIco(t[0]) + t[1] + '</button>'; }).join('') + '</div></div>' +
+          '<button class="opt' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '" data-pe="tag" data-v="theft" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="row" style="gap:8px"><span style="color:#DC2626;display:flex">' + icon('bolt', 16, 2.6) + '</span><b style="font-size:15px">Крадіжка електроенергії</b></span><span class="sw' + (E.tags.indexOf('theft') >= 0 ? ' on ruin' : '') + '"></span></button>' +
+          (E.tags.indexOf('theft') >= 0 ? '<div class="col" style="gap:6px;padding:10px 0 4px"><input id="pe-th" class="input" placeholder="Що виявлено: наброс, обхід лічильника, зірвана пломба" value="' + esc(E.theftNote) + '"><span class="small" style="color:#B45309;font-weight:700">Зробіть фото доказу: кнопки «Лічильник» і «Будинок» нижче</span></div>' : '') +
+          '<div class="pe-sub"><div class="pe-subh">Ще про лічильник</div>' + '<div class="tags">' + TAGS.filter(function (t) { return t[0] !== 'jur' && t[0] !== 'ruin' && t[0] !== 'theft'; }).map(function (t) { return '<button class="tag' + (E.tags.indexOf(t[0]) >= 0 ? ' on' : '') + '" data-pe="tag" data-v="' + t[0] + '">' + tagIco(t[0]) + t[1] + '</button>'; }).join('') + '</div></div>' +
           '</div>' +
         '<div class="pe-lab">Як знайти</div><div class="card"><textarea id="pe-n" class="input" placeholder="Орієнтир: колір хвіртки, де лічильник, коли вдома">' + esc(keep.n) + '</textarea>' +
           '<div class="grid2" style="gap:8px"><label class="btn sec" for="pe-ph-m" style="height:50px">' + icon('camera', 18) + 'Лічильник</label><label class="btn sec" for="pe-ph-h" style="height:50px">' + icon('camera', 18) + 'Будинок</label></div>' +
@@ -3758,13 +3764,14 @@
       if (k === 'addr') { E.addr = !E.addr; return draw(); }
       if (k === 'st') { E.st = b.getAttribute('data-v'); return draw(); }
       if (k === 'off') { E.off = !E.off; return draw(); }
-      if (k === 'tag') { var tv = b.getAttribute('data-v'), ti = E.tags.indexOf(tv); if (ti >= 0) E.tags.splice(ti, 1); else { E.tags.push(tv); if (tv === 'ruin') E.st = 'n'; } return draw(); }
+      if (k === 'tag') { var thi = ov.querySelector('#pe-th'); if (thi) E.theftNote = thi.value; var tv = b.getAttribute('data-v'), ti = E.tags.indexOf(tv); if (ti >= 0) E.tags.splice(ti, 1); else { E.tags.push(tv); if (tv === 'ruin') E.st = 'n'; } return draw(); }
       if (k === 'bulk') { ov.remove(); return bulkStart(p); }
       if (k === 'del') { ov.remove(); var db = document.createElement('button'); db.setAttribute('data-act', 'deletePoint'); db.setAttribute('data-id', id); document.body.appendChild(db); db.click(); db.remove(); return; }
       if (k === 'v') return pickVillageFor(E.v, function (v) { E.v = v || ''; draw(); });
       if (k === 'bind') { ov.remove(); return go('#bind/' + id); }
       if (k === 'save') {
         var st0 = p.status; p.status = E.st; p.off = E.off; p.tags = E.tags.slice(); p.note = ov.querySelector('#pe-n').value.trim();
+        var thIn = ov.querySelector('#pe-th'); if (E.tags.indexOf('theft') >= 0) { p.theftNote = (thIn ? thIn.value : E.theftNote).trim(); if (!p.theftTs) p.theftTs = Date.now(); }
         applyAddr(p, E.v, ov.querySelector('#pe-s').value.trim(), ov.querySelector('#pe-h').value.trim()).then(function () {
           ov.remove(); toast('Точку збережено' + (st0 !== E.st ? ' · ' + ST[E.st].label.toLowerCase() : ''));
           S.route = null; if (/^#(map|all)/.test(location.hash || '#home')) { updateMap(); renderSheet(); } else { var y = window.scrollY; render(); window.scrollTo(0, y); }
@@ -4092,7 +4099,7 @@
       /* 1. зведення дільниці: зчитано за норму + план місяця (у «Лише карта» — нанесення на карту) */
       (mapOnly() ? mapOnlyTop() : districtCard()) +
       /* 2. звіт і бригада поруч; бригада — світло-червона, як на головній */
-      brigadeCard() +
+      brigadeCard() + (function () { var T = theftList(); return T.new.length + T.act.length ? theftCard(true) : ''; })() +
 
       /* наповнення карти — перед списком сіл, темний згорнутий рядок */
       (mapOnly() ? '' : (function () { var c = coverage(); return foldBlock('cov', 'Локації на карті', '<span class="small" style="color:#A1A1AA">' + fmt(c.placed) + ' з ' + fmt(c.total) + ' · ' + pct(c.placed, c.total) + '%</span>', coverageCard(true), 'card fold-card dark-fold'); })()) +
@@ -4264,6 +4271,53 @@
     var rows = [['Село', 'Адреса', '№ лічильника', 'ПІБ', 'Причини', 'Дата', 'Хто', 'Стан']];
     brigadeList()[BRT].forEach(function (it) { var f = it.p.fields || {}; rows.push([it.p.village || '', addr(it.p), f.serial || '', f.fio || '', it.why.join('; '), it.ts ? dt(it.ts) : '', it.by ? whoName(it.by) : '', BRT === 'new' ? 'нова' : BRT === 'sent' ? 'передано' : 'виконано']); });
     download('kontroler-bryhada-' + today() + '.csv', '﻿' + rows.map(function (r) { return r.map(csvCell).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
+  }
+  /* ---------- КРАДІЖКИ Е/Е: точки з позначкою «Крадіжка електроенергії»; стан (нова → акт → закрито) спільний ---------- */
+  function theftList() {
+    var st = S.meta.theft || {}, out = { new: [], act: [], done: [] };
+    S.points.forEach(function (p) {
+      if (!isTheft(p)) return; var ts = p.theftTs || p.updated || 0, s = st[p.id], it = { p: p, ts: ts, by: p.by };
+      if (!s || ts > s.ts) out.new.push(it); else { it.state = s; (s.st === 'done' ? out.done : out.act).push(it); }
+    });
+    ['new', 'act', 'done'].forEach(function (k) { out[k].sort(function (a, b) { return ukSort(a.p.village || 'Без села', b.p.village || 'Без села') || (b.ts - a.ts); }); });
+    return out;
+  }
+  var THT = 'new';
+  function theftCard(always) {
+    var L = theftList(), n = L.new.length, a = L.act.length;
+    if (!n && !always) return '';
+    return '<a href="#theft" class="card" style="gap:6px;background:#FEF2F2"><div class="row" style="gap:12px;align-items:center"><span class="hico" style="background:#FEE2E2;color:#B91C1C">' + icon('bolt', 22) + '</span><div class="col" style="flex:1;gap:2px"><span class="small mute" style="font-size:13px">Наброси, обхід лічильника</span><b style="font-size:18px">Крадіжки е/е' + (n ? ' · ' + n : '') + '</b>' +
+      (!n ? '<span class="small mute">нових немає' + (a ? ' · складено акт ' + a : '') + '</span>' : a ? '<span class="small mute">ще складено акт ' + a + '</span>' : '') + '</div>' + icon('right', 18, 2.4) + '</div></a>';
+  }
+  function renderTheft() {
+    var L = theftList(), list = L[THT], seg = [['new', 'Нові'], ['act', 'Складено акт'], ['done', 'Закрито']];
+    var g = {}; list.forEach(function (it) { var k = it.p.village || 'Без села'; (g[k] = g[k] || []).push(it); });
+    app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><div class="col"><div class="small mute">Наброси, обхід лічильника</div><h1 class="h1" style="font-size:24px">Крадіжки е/е</h1></div></div>' +
+      '<div class="seg segw" style="background:#fff;box-shadow:none;height:48px">' + seg.map(function (t) { return '<button data-act="thT" data-v="' + t[0] + '" class="' + (THT === t[0] ? 'on' : '') + '" style="height:40px">' + t[1] + ' · ' + L[t[0]].length + '</button>'; }).join('') + '</div>' +
+      (list.length ? Object.keys(g).sort(ukSort).map(function (k) {
+        return '<div class="small mute" style="padding:6px 4px 0;font-size:13px;font-weight:700">' + esc(k) + ' · ' + g[k].length + '</div><div class="card" style="gap:0;padding:4px 16px">' + g[k].map(function (it) {
+          var p = it.p, ph = (p.photos || []).length;
+          return '<div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px 0">' +
+            '<a class="between" href="#card/' + p.id + '" style="color:inherit;text-decoration:none"><div class="col" style="min-width:0;gap:2px"><b style="font-size:16px">' + esc(addr(p)) + '</b><span class="small mute">' + (p.fields && p.fields.serial ? '№ ' + esc(p.fields.serial) + ' · ' : '') + 'виявлено ' + (it.ts ? dt(it.ts) : '—') + (it.by ? ' · ' + esc(whoName(it.by)) : '') + (ph ? ' · фото ' + ph : ' · без фото') + '</span></div>' + icon('right', 16, 2.4) + '</a>' +
+            '<span class="chip" style="background:#FEE2E2;color:#991B1B;height:auto;min-height:28px;white-space:normal;padding:4px 10px;align-self:flex-start">' + esc(p.theftNote || 'Крадіжка електроенергії') + '</span>' +
+            (THT === 'new' ? '<button class="btn sec" data-act="thSet" data-v="act" data-id="' + p.id + '" style="height:44px">Складено акт</button>' :
+             THT === 'act' ? '<div class="grid2" style="gap:8px"><button class="btn" data-act="thSet" data-v="done" data-id="' + p.id + '" style="height:44px">Закрито</button><button class="btn sec" data-act="thSet" data-v="" data-id="' + p.id + '" style="height:44px">Повернути в нові</button></div>' :
+             '<div class="small mute">Закрито ' + dt(it.state.ts) + (it.state.by ? ' · ' + esc(whoName(it.state.by)) : '') + '</div>') + '</div>';
+        }).join('') + '</div>';
+      }).join('') : '<div class="card"><div class="small mute" style="padding:8px 0">' + (THT === 'new' ? 'Нових крадіжок немає. Щоб додати: відкрийте точку → «Редагувати» → «Особливості точки» → «Крадіжка електроенергії».' : 'Тут порожньо.') + '</div></div>') +
+      (list.length && THT !== 'done' ? '<button class="btn sec" data-act="thShare">Надіслати список</button>' : '') +
+      '</div>' + tabs('villages');
+  }
+  function thSet(id, st) {
+    var m = Object.assign({}, S.meta.theft || {});
+    if (!st) delete m[id]; else m[id] = { st: st, ts: Date.now(), by: me().id };
+    setMeta('theft', m).then(function () { scheduleSync(); toast(st === 'act' ? 'Позначено: складено акт' : st === 'done' ? 'Позначено: закрито' : 'Повернуто в нові'); var y = window.scrollY; render(); window.scrollTo(0, y); });
+  }
+  function thShare() {
+    var L = theftList()[THT];
+    var t = 'Крадіжки електроенергії · ' + dt(Date.now()) + ' · ' + L.length + ' адрес\n\n' + L.map(function (it, i) { var f = it.p.fields || {}; return (i + 1) + '. ' + (it.p.village || 'Без села') + ', ' + addr(it.p) + (f.serial ? ' · № ' + f.serial : '') + '\n   ' + (it.p.theftNote || 'крадіжка') + (it.ts ? ' · ' + dt(it.ts) : ''); }).join('\n');
+    if (navigator.share) navigator.share({ title: 'Крадіжки електроенергії', text: t }).catch(function () {});
+    else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('Список скопійовано'); });
   }
   function brigadeCard() {
     /* картка завжди на головній і завжди в червоному стилі: одразу видно, що це про проблеми */
@@ -4478,6 +4532,9 @@
       case 'brT': BRT = el.getAttribute('data-v'); render(); break;
       case 'brSet': brSet(id, el.getAttribute('data-v')); break;
       case 'brShare': brShare(); break;
+      case 'thT': THT = el.getAttribute('data-v'); render(); break;
+      case 'thSet': thSet(id, el.getAttribute('data-v')); break;
+      case 'thShare': thShare(); break;
       case 'brCsv': brCsv(); break;
       case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.then(function () { installEvt = null; render(); }); } break;
       case 'installHide': setMeta('installHide', true).then(render); break;
