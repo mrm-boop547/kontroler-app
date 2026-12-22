@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.6';
+  var VERSION = '0.38.7';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2561,11 +2561,15 @@
   var PIN_Z = 17;
   /* шпилька як у макеті: кругла голівка + вістря під 45° (повернутий квадрат із заокругленими кутами), товста біла обводка */
   function pinImg(id) {
-    var sel = id.indexOf('pinS-') === 0, col = id.slice(sel ? 5 : 4), n = col.toUpperCase() === '#FFFFFF';
+    var m = /^pin(G?)(S?)-(.*)$/.exec(id), grn = !!m[1], sel = !!m[2], col = m[3], n = col.toUpperCase() === '#FFFFFF';
     var R = 39, B = sel ? 7 : 6, cx = R + B, cy = R + B, tip = cy + R * Math.SQRT2, W = 2 * (R + B), H = Math.ceil(tip + B * 1.6);
     var c = document.createElement('canvas'); c.width = W; c.height = H; var g = c.getContext('2d');
-    var path = function () { g.beginPath(); g.arc(cx, cy, R, Math.PI * 0.75, Math.PI * 0.25); g.lineTo(cx, tip); g.closePath(); };
-    path(); g.lineJoin = 'miter'; g.lineWidth = B * 2; g.strokeStyle = sel ? '#111111' : n ? '#A1A1AA' : '#FFFFFF'; g.stroke();
+    /* показник цього циклу знято: та сама шпилька (номер і колір статусу), але з зеленим контуром; загальний розмір той самий */
+    var E = grn ? 8 : 0, r = R - E;
+    var path = function () { g.beginPath(); g.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 0.25); g.lineTo(cx, cy + r * Math.SQRT2); g.closePath(); };
+    g.lineJoin = 'miter';
+    if (grn) { path(); g.lineWidth = (B + E) * 2; g.strokeStyle = '#16A34A'; g.stroke(); }
+    path(); g.lineWidth = B * 2; g.strokeStyle = sel ? '#111111' : n && !grn ? '#A1A1AA' : '#FFFFFF'; g.stroke();
     path(); g.fillStyle = col; g.fill();
     map.addImage(id, g.getImageData(0, 0, W, H), { pixelRatio: 3 });
   }
@@ -2589,7 +2593,7 @@
     mapReady = true;
     badgeImgs();
     if (!addLayers.hooked) { addLayers.hooked = map; } 
-    if (addLayers.hooked !== map || !map.__pinHook) { map.__pinHook = true; addLayers.hooked = map; map.on('styleimagemissing', function (e) { if (e.id && /^pinS?-/.test(e.id) && !map.hasImage(e.id)) pinImg(e.id); }); }
+    if (addLayers.hooked !== map || !map.__pinHook) { map.__pinHook = true; addLayers.hooked = map; map.on('styleimagemissing', function (e) { if (e.id && /^pinG?S?-/.test(e.id) && !map.hasImage(e.id)) pinImg(e.id); }); }
     if (!map.getSource('route')) {
       map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
       map.addSource('pts', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -2606,8 +2610,8 @@
       'circle-radius': ['case', ['has', 'vr'], 0, ['==', ['get', 'sel'], true], 14, ['>', ['get', 'num'], 0], 10, 6],
       /* коло — ще не був; відвідані малює шар pts-v квадратами, коло під ними ховаємо */
       'circle-color': ['case', ['has', 'col'], ['get', 'col'], ['==', ['get', 'jur'], true], '#7C3AED', ['match', ['get', 'st'], 'g', '#16A34A', 'y', '#F59E0B', 'r', '#DC2626', '#FFFFFF']],
-      'circle-stroke-color': ['case', ['==', ['get', 'sel'], true], '#111111', ['has', 'vr'], '#FFFFFF', ['==', ['get', 'st'], 'n'], '#A1A1AA', '#FFFFFF'],
-      'circle-stroke-width': ['case', ['==', ['get', 'sel'], true], 3, 2],
+      'circle-stroke-color': ['case', ['==', ['get', 'sel'], true], '#111111', ['==', ['get', 'rd'], true], '#16A34A', ['has', 'vr'], '#FFFFFF', ['==', ['get', 'st'], 'n'], '#A1A1AA', '#FFFFFF'],
+      'circle-stroke-width': ['case', ['==', ['get', 'sel'], true], 3, ['==', ['get', 'rd'], true], 3.5, 2],
       'circle-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1], 'circle-stroke-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1] } });
     /* відвідані цього місяця — квадрат замість кола: синій з ✓ — показник знято; білий із синьою рамкою — був без показника.
        Малюємо самі (canvas), щоб не залежати від шрифтів карти без інтернету */
@@ -2664,7 +2668,7 @@
     var PIN_COL = ['case', ['has', 'col'], ['get', 'col'], ['==', ['get', 'jur'], true], '#7C3AED', ['match', ['get', 'st'], 'g', '#16A34A', 'y', '#F59E0B', 'r', '#DC2626', '#FFFFFF']];
     var OPA = ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1];
     map.addLayer({ id: 'pts-pin', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['!', ['has', 'vr']], layout: {
-      'icon-image': ['concat', ['case', ['==', ['get', 'sel'], true], 'pinS-', 'pin-'], PIN_COL], 'icon-anchor': 'bottom', 'icon-size': ['*', ['coalesce', ['get', 'k'], 1], ['case', ['==', ['get', 'sel'], true], 1.2, 1]],
+      'icon-image': ['concat', ['case', ['==', ['get', 'rd'], true], 'pinG', 'pin'], ['case', ['==', ['get', 'sel'], true], 'S-', '-'], PIN_COL], 'icon-anchor': 'bottom', 'icon-size': ['*', ['coalesce', ['get', 'k'], 1], ['case', ['==', ['get', 'sel'], true], 1.2, 1]],
       'icon-allow-overlap': true, 'icon-ignore-placement': true,
       'symbol-sort-key': ['case', ['==', ['get', 'sel'], true], 2, ['==', ['get', 'dim'], true], 0, 1],
       'text-field': ['get', 'h'], 'text-font': ['Noto Sans Bold'],
@@ -2772,7 +2776,7 @@
       var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: SFl || S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
       if (S.dragId === p.id) pr.dim = true;
       var dg0 = isTheft(p) ? 'theft' : isDanger(p); if (dg0) pr.dng = dg0;
-      var vs0 = vstate(p); if (vs0) pr.vr = vs0;
+      var vs0 = vstate(p), cvx = cm[p.id]; if (vs0 === 'ok' || (cvx && cvx.result === 'empty')) pr.rd = true; else if (vs0) pr.vr = vs0;
       feats.push({ type: 'Feature', geometry: g, properties: pr });
       if (!dim || (mapMode === 'route' && !S.filter)) lbl.push({ type: 'Feature', geometry: g, properties: { h: (p.house || '') + (isOff(p) ? ' · відкл.' : ''), a: addr(p) } });
     });
@@ -2895,7 +2899,7 @@
   function doneChip(full) {
     var cm = cycleMap(), ok = 0, v = 0;
     villagePoints().forEach(function (p) { var x = vstate(p); if (x === 'ok') ok++; else if (x === 'v') v++; });
-    return '<button class="tb-item' + (S.meta.hideDone ? ' on' : '') + '" data-act="hideDone" aria-label="Приглушити відвідані"><span class="vsq ok">' + icon('check', 11, 4) + '</span><b>' + ok + '</b>' + (full ? '<span class="small mute" style="margin-left:2px">зчитано за ' + NORM() + ' дн.</span>' : '') +
+    return '<button class="tb-item' + (S.meta.hideDone ? ' on' : '') + '" data-act="hideDone" aria-label="Приглушити відвідані"><span class="vsq ok"></span><b>' + ok + '</b>' + (full ? '<span class="small mute" style="margin-left:2px">зчитано за ' + NORM() + ' дн.</span>' : '') +
       '<span class="vsq" style="margin-left:8px"></span><b>' + v + '</b>' + (full ? '<span class="small mute" style="margin-left:2px">без показника цього міс.</span>' : '') + '</button>';
   }
   /* № лічильника і ПІБ (з даних обленерго; після синхронізації заповнюються самі) */
