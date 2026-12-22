@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.38.7';
+  var VERSION = '0.38.8';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2478,7 +2478,8 @@
         if (!map.getSource('drag')) { map.addSource('drag', { type: 'geojson', data: fc }); map.addLayer({ id: 'drag-pin', type: 'symbol', source: 'drag', layout: { 'icon-image': ['concat', 'pinS-', ['get', 'c']], 'icon-anchor': 'bottom', 'icon-size': 1.35, 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
           map.addLayer({ id: 'drag-dot', type: 'circle', source: 'drag', paint: { 'circle-radius': 4, 'circle-color': '#111', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
         else map.getSource('drag').setData(fc); };
-      var tipLL = function (pt) { return map.unproject([pt.x, pt.y - LIFT]); };
+      /* точне перетягування: точка зсувається рівно на стільки, на скільки зсунувся палець (без стрибка вгору) */
+      var tipLL = function (pt) { return drag ? map.unproject([drag.op.x + pt.x - drag.sx, drag.op.y + pt.y - drag.sy]) : map.unproject([pt.x, pt.y - LIFT]); };
       var cancel = function () { clearTimeout(tmr); tmr = null; cand = null; };
       var start = function (e) {
         if (S.meta.simple || S.bulk || S.adding || (mapMode !== 'route' && mapMode !== 'all')) return;
@@ -2487,24 +2488,24 @@
         cand = { id: id, x: e.point.x, y: e.point.y };
         clearTimeout(tmr); tmr = setTimeout(function () {
           var p = S.points.get(cand && cand.id); if (!p) return;
-          drag = { p: p, from: { lat: p.lat, lon: p.lon }, col: isJur(p) ? '#7C3AED' : ({ g: '#16A34A', y: '#F59E0B', r: '#DC2626' })[p.status] || '#FFFFFF' };
+          drag = { p: p, sx: cand.x, sy: cand.y, op: map.project([p.lon, p.lat]), last: { x: cand.x, y: cand.y }, from: { lat: p.lat, lon: p.lon }, col: isJur(p) ? '#7C3AED' : ({ g: '#16A34A', y: '#F59E0B', r: '#DC2626' })[p.status] || '#FFFFFF' };
           map.dragPan.disable(); if (navigator.vibrate) navigator.vibrate(35);
           S.dragId = p.id; updateMap(); dragSrc(tipLL({ x: cand.x, y: cand.y })); toast('Тягніть точку і відпустіть там, де вона має бути');
         }, 600);
       };
       var move = function (e) {
-        if (drag) { if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault(); dragSrc(tipLL(e.point)); return; }
+        if (drag) { if (e.originalEvent && e.originalEvent.preventDefault) e.originalEvent.preventDefault(); drag.last = { x: e.point.x, y: e.point.y }; dragSrc(tipLL(e.point)); return; }
         if (cand && (Math.abs(e.point.x - cand.x) > 10 || Math.abs(e.point.y - cand.y) > 10)) cancel();
       };
       var end = function (e) {
         cancel(); if (!drag) return;
-        var d = drag, p = d.p, ll = tipLL(e.point); drag = null; S.dragId = null; S.dragEnd = Date.now();
+        var d = drag, p = d.p, ll = tipLL(d.last), px = Math.hypot(d.last.x - d.sx, d.last.y - d.sy); drag = null; S.dragId = null; S.dragEnd = Date.now();
         map.dragPan.enable(); dragSrc(null);
-        var moved = dist({ lat: ll.lat, lon: ll.lng }, d.from); if (moved < 2) { updateMap(); return; }
+        var moved = dist({ lat: ll.lat, lon: ll.lng }, d.from); if (px < 1) { updateMap(); return; }
         p.prevPos = { lat: d.from.lat, lon: d.from.lon, src: p.src || '', ts: p.bound || null };
-        p.lat = +ll.lat.toFixed(6); p.lon = +ll.lng.toFixed(6); p.acc = null; p.src = 'перетягнуто на карті'; p.bound = Date.now();
+        p.lat = +ll.lat.toFixed(7); p.lon = +ll.lng.toFixed(7); p.acc = null; p.src = 'перетягнуто на карті'; p.bound = Date.now();
         S.route = null; savePoint(p).then(function () { updateMap(); if (S.sel === p.id) renderSheet();
-          undoBar('Точку пересунуто на ' + fdist(moved), function () { p.lat = d.from.lat; p.lon = d.from.lon; p.src = p.prevPos.src; p.bound = p.prevPos.ts; delete p.prevPos; S.route = null; savePoint(p).then(function () { updateMap(); toast('Повернуто на місце'); }); }); });
+          undoBar('Точку пересунуто на ' + (moved < 1 ? Math.max(1, Math.round(moved * 100)) + ' см' : fdist(moved)), function () { p.lat = d.from.lat; p.lon = d.from.lon; p.src = p.prevPos.src; p.bound = p.prevPos.ts; delete p.prevPos; S.route = null; savePoint(p).then(function () { updateMap(); toast('Повернуто на місце'); }); }); });
       };
       map.on('touchstart', start); map.on('mousedown', start);
       map.on('touchmove', move); map.on('mousemove', move);
