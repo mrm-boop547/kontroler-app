@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.0';
+  var VERSION = '0.39.1';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -197,9 +197,9 @@
       rq.onerror = function () { rej(rq.error); };
     });
   }
-  function all(store) { if (S.locked) return Promise.resolve([]); return new Promise(function (res, rej) { var r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
-  function put(store, obj) { if (S.locked) return Promise.resolve(); return new Promise(function (res, rej) { var tx = db.transaction(store, 'readwrite'); var r = tx.objectStore(store).put(obj); tx.oncomplete = function () { res(r.result); }; tx.onerror = function () { rej(tx.error); }; }); }
-  function del(store, key) { if (S.locked) return Promise.resolve(); return new Promise(function (res, rej) { var tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }
+  function all(store) { if (S.wiping) return Promise.resolve([]); return new Promise(function (res, rej) { var r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function put(store, obj) { if (S.wiping) return Promise.resolve(); return new Promise(function (res, rej) { var tx = db.transaction(store, 'readwrite'); var r = tx.objectStore(store).put(obj); tx.oncomplete = function () { res(r.result); }; tx.onerror = function () { rej(tx.error); }; }); }
+  function del(store, key) { if (S.wiping) return Promise.resolve(); return new Promise(function (res, rej) { var tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(key); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }
   function bulkReplace(points, visits, meta) {
     return new Promise(function (res, rej) {
       var tx = db.transaction(['points', 'visits', 'meta'], 'readwrite');
@@ -2479,7 +2479,7 @@
           map.addLayer({ id: 'drag-dot', type: 'circle', source: 'drag', paint: { 'circle-radius': 4, 'circle-color': '#111', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
         else map.getSource('drag').setData(fc); };
       /* точне перетягування: точка зсувається рівно на стільки, на скільки зсунувся палець (без стрибка вгору) */
-      var tipLL = function (pt) { return drag ? map.unproject([drag.op.x + pt.x - drag.sx, drag.op.y + pt.y - drag.sy]) : map.unproject([pt.x, pt.y - LIFT]); };
+      var tipLL = function (pt) { return drag ? map.unproject([drag.op.x + pt.x - drag.sx, drag.op.y + pt.y - drag.sy - LIFT]) : map.unproject([pt.x, pt.y - LIFT]); };
       var cancel = function () { clearTimeout(tmr); tmr = null; cand = null; };
       var start = function (e) {
         if (S.meta.simple || S.bulk || S.adding || (mapMode !== 'route' && mapMode !== 'all')) return;
@@ -4922,7 +4922,7 @@
   }
   /* --- доступ (приватно, без UI): access.json у приватному репо керує доступом телефонів --- */
   function axKeys() { return [me().id, me().id + '-' + dev(), inst()].filter(Boolean); }
-  function axDays() { return S.meta.axDays || 21; }
+  function axDays() { var d = +S.meta.axDays; return d >= 1 ? d : 21; }
   function axDecision(a, keys) {
     if (!a) return 'ok';
     var hit = function (l) { return Array.isArray(l) && l.some(function (x) { return keys.indexOf(x) >= 0; }); };
@@ -4936,11 +4936,21 @@
       '<div style="max-width:300px;text-align:center"><div style="font-size:19px;font-weight:700;color:#111;margin-bottom:8px">Сервіс недоступний</div>' +
       '<div style="font-size:15px;color:#555;line-height:1.45">Не вдалося підтвердити доступ. Підключіться до інтернету та зверніться до адміністратора.</div></div></div>'; } catch (e) {}
   }
+  /* стирання: прибираємо всі дані й токен, але лишаємо в базі лише мітку замка, щоб телефон лишався замкненим і після
+     перезапуску (видалення всієї бази відкрило б чистий застосунок). Кеш оболонки й service worker теж чистимо. */
   function axWipe() {
+    S.wiping = true;
     var safe = function (p) { return Promise.resolve(p).catch(function () {}); };
-    try { if (db && db.close) db.close(); } catch (e) {}
     var jobs = [];
-    try { jobs.push(new Promise(function (r) { var rq = indexedDB.deleteDatabase('kontroler'); rq.onsuccess = rq.onerror = rq.onblocked = function () { r(); }; setTimeout(r, 3000); })); } catch (e) {}
+    try { jobs.push(new Promise(function (res) {
+      try {
+        var tx = db.transaction(['points', 'visits', 'photos', 'meta'], 'readwrite');
+        ['points', 'visits', 'photos'].forEach(function (st) { try { tx.objectStore(st).clear(); } catch (e) {} });
+        var m = tx.objectStore('meta'); m.clear(); m.put({ k: 'axLock', v: 'block' });
+        tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); };
+      } catch (e) { res(); }
+      setTimeout(res, 3000);
+    })); } catch (e) {}
     try { localStorage.clear(); } catch (e) {}
     try { if (window.caches) jobs.push(safe(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }))); } catch (e) {}
     try { if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) jobs.push(safe(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }))); } catch (e) {}
