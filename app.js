@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.1';
+  var VERSION = '0.39.2';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -787,6 +787,12 @@
     Promise.all(jobs).then(function () { invalidate(); toast('Дані збережено'); location.hash = '#me'; });
   }
   document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.getAttribute && d.getAttribute('data-fold')) { S.meFold = S.meFold || {}; S.meFold[d.getAttribute('data-fold')] = d.open; } }, true);
+  /* рідкісне винесено на окремий екран; якщо копія застаріла — видно вже тут */
+  function settingsLink() {
+    var old = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
+    return '<a class="card" href="#settings" style="flex-direction:row;align-items:center;gap:12px">' + icon('gear', 22) + '<span class="col" style="flex:1;min-width:0;gap:2px"><b>Налаштування</b><span class="small mute">колеги, супутник, межі сіл, копія, Excel</span>' +
+      (old ? '<span class="small" style="color:#B45309;font-weight:700">' + (S.meta.lastBackup ? 'остання копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>' : '') + '</span>' + icon('right', 18, 2.4) + '</a>';
+  }
   function renderMe() {
     var u = me(), id = u.id, curMk = monthKey(), mk = S.meMon && S.meMon < curMk ? S.meMon : curMk;
     var mkName = MONTHS[+mk.slice(5) - 1].toLowerCase() + (mk.slice(0, 4) !== curMk.slice(0, 4) ? ' ' + mk.slice(0, 4) : '');
@@ -813,7 +819,7 @@
         '<div class="grid3"><div class="col"><b style="font-size:24px">' + fmt(visM.length) + '</b><span class="small mute">адрес пройдено</span></div><div class="col"><b style="font-size:24px">' + fmt(readM) + '</b><span class="small mute">зчитано</span></div><div class="col"><b style="font-size:24px">' + fmt(addedM) + '</b><span class="small mute">нових точок</span></div></div>' + (boundM ? '<div class="small mute">Прив\'язано за місяць: ' + fmt(boundM) + '</div>' : '') +
         '<div class="small mute" style="line-height:1.5">За весь час: ' + fmt(vis.length) + ' адрес · ' + fmt(vis.filter(function (v) { return v.result === 'note'; }).length) + ' записок · внесено ' + fmt(added) + ' точок · прив\'язано ' + fmt(bound) + '</div>' +
         '<button class="btn sec" data-act="myPoints" style="height:46px">' + icon('pin', 18) + 'Мої точки на карті</button></div>' +
-      settingsBody(true) + (S.meta.simple ? '</div></details>' : '') +
+      (S.meta.simple ? settingsBody(true) + '</div></details>' : '<div class="card" style="gap:12px">' + ghCard() + straysBlock() + '</div>' + settingsLink()) +
 
       '</div>' + tabs('me');
     bindSettings();
@@ -1268,7 +1274,7 @@
     fetch('https://api.github.com/repos/' + repo + '/contents/base/points.json', { cache: 'no-store', headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' } })
       .then(function (r) {
         if (r.status === 401) throw new Error('Токен не підходить');
-        if (r.status === 404) throw new Error('На сервері ще немає бази точок. Попросіть старшого: «Я» → Синхронізація → ⓘ → «Оновити базу»');
+        if (r.status === 404) throw new Error('На сервері ще немає бази точок. Попросіть старшого: «Я» → Налаштування → Синхронізація → ⓘ → «Оновити базу»');
         if (!r.ok) throw new Error('Помилка ' + r.status);
         return r.json();
       }).then(function (d) {
@@ -1479,7 +1485,7 @@
     if (satBusy) return toast('Вже завантажую'); satBusy = true;
     var list = [], total = 0, ok = 0, fail = 0, bytes = 0, i = 0;
     var set = function (t) { var el = $('#sat-st'); if (el) el.textContent = t; };
-    set('Шукаю межі села ' + v + '…');
+    set('Шукаю межі села ' + v + '…'); satNote({ p: 0 });
     satGeo(v).then(function (g) { list = satTiles(v); total = list.length; set((g ? 'Межі села знайдено. ' : '') + 'Завантажую ' + v + '… 0%'); return caches.open(SAT); }).then(function (cache) {
       var worker = function () {
         if (i >= total) return Promise.resolve();
@@ -1488,7 +1494,7 @@
           if (hit) { ok++; return; }
           /* «#kc-off» — щоб службовий кеш перегляду не дублював ці знімки; кеш порівнює адреси без «#» */
           return fetch(u + '#kc-off', { mode: 'cors' }).then(function (r) { if (!r.ok) throw 0; return r.clone().arrayBuffer().then(function (buf) { bytes += buf.byteLength; return cache.put(u, r); }); }).then(function () { ok++; }, function () { fail++; });
-        }).then(function () { if ((ok + fail) % 10 === 0) set('Завантажую ' + v + '… ' + pct(ok + fail, total) + '% · ' + (bytes / 1048576).toFixed(1) + ' МБ'); return worker(); });
+        }).then(function () { if ((ok + fail) % 10 === 0) satNote({ p: pct(ok + fail, total) }); if ((ok + fail) % 10 === 0) set('Завантажую ' + v + '… ' + pct(ok + fail, total) + '% · ' + (bytes / 1048576).toFixed(1) + ' МБ'); return worker(); });
       };
       return Promise.all([worker(), worker(), worker(), worker()]);
     }).then(function () {
@@ -1498,10 +1504,11 @@
       var ks = Object.keys(m).sort(function (x, y) { return m[y].ts - m[x].ts; }), drop = ks.slice(SAT_MAX);
       drop.forEach(function (k) { delete m[k]; });
       return setMeta('satOff', m).then(function () { return Promise.all(drop.map(satPurge)); }).then(function () {
-        toast(fail ? 'Супутник для «' + v + '» збережено частково: не вдалося ' + fail + ' з ' + total : 'Супутник для «' + v + '» збережено офлайн');
+        var quiet = !fail && satQuiet(); satNote(quiet ? { done: true } : null);
+        if (!quiet) toast(fail ? 'Супутник для «' + v + '» збережено частково: не вдалося ' + fail + ' з ' + total : 'Супутник для «' + v + '» збережено офлайн');
         if (/^#(me|settings)/.test(location.hash)) bgRender();
       });
-    }).catch(function () { satBusy = false; toast('Не вдалося зберегти супутник'); });
+    }).catch(function () { satBusy = false; satNote(null); toast('Не вдалося зберегти супутник'); });
   }
   /* видалити знімки села, крім тих, що потрібні іншим збереженим селам */
   function satPurge(v) {
@@ -2731,7 +2738,7 @@
   function autoOffline() {
     var v = village(); if (!v || v === ALL || !onWifi()) return;
     if (!S.meta.offline && !S.offBusy && !autoTried['_scheme']) { autoTried['_scheme'] = 1; downloadOffline(null); }
-    if (!(S.meta.satOff || {})[v] && !satBusy && !autoTried[v] && villagePoints(v).length) { autoTried[v] = 1; toast('Зберігаю супутник «' + v + '» для роботи без інтернету…'); satDownload(v); }
+    if (!(S.meta.satOff || {})[v] && !satBusy && !autoTried[v] && villagePoints(v).length) { autoTried[v] = 1; if (!satQuiet()) toast('Зберігаю супутник «' + v + '» для роботи без інтернету…'); satDownload(v); }
   }
   function drawBound() {
     if (!map || !mapReady || !map.getSource('vbound')) return;
@@ -2907,7 +2914,7 @@
   function shortName(fio) { var w = String(fio || '').trim().split(/\s+/); if (!w[0]) return ''; return w[0] + (w[1] ? ' ' + w[1].charAt(0) + '.' : '') + (w[2] ? ' ' + w[2].charAt(0) + '.' : ''); }
   function sheetIds(p) {
     var f = p.fields || {};
-    return '<div class="ids"><span class="ids-n">№ ' + (f.serial ? '<b>' + esc(f.serial) + '</b>' : '<span class="mute">—</span>') + '</span><span class="ids-f">' + (f.fio ? esc(shortName(f.fio)) : '<span class="mute">ПІБ —</span>') + '</span></div>';
+    return '<div class="ids">' + (f.serial ? '<span class="ids-n">№ <b>' + esc(f.serial) + '</b></span>' : '') + '<span class="ids-f">' + (f.fio ? esc(shortName(f.fio)) : '<span class="mute">ПІБ —</span>') + '</span></div>';
   }
   function quickHtml(p, idx) {
     var cv = cycleMap()[p.id];
@@ -3013,7 +3020,7 @@
       el.innerHTML = r && !r.ids.length ? '<div class="sheet"><div class="h2">Усі адреси в цьому селі пройдено</div><div class="small mute">' + (routeCfg().round === '180' ? 'Список ' + NORM() + ' тут порожній.' : 'Планові адреси пройдено. Далі — друге коло по «Списку ' + NORM() + '».') + '</div>' + (routeCfg().round !== '180' && villagePoints().some(in180) ? '<button class="btn out" data-act="round" data-v="180">Почати коло ' + NORM() + ' · ' + villagePoints().filter(in180).length + ' адрес</button>' : '') +
         (nv ? '<button class="btn" data-act="pickVillage" data-v="' + esc(nv) + '" data-stay="1">Наступне село плану: ' + esc(nv) + icon('arrow', 18, 2.4) + '</button>' : '') + '</div>' : ''; return;
     }
-    var rkey = village() === ALL ? p.village : village(), idx = routeIndex(p.id), rn = (S.meta.routeNo || {})[rkey] || '';
+    var idx = routeIndex(p.id);
     var d = S.pos ? fdist(dist(S.pos, p)) : '';
     /* простий режим: лише адреса і дві великі кнопки */
     if (S.meta.simple) {
@@ -3037,7 +3044,7 @@
     }
     el.innerHTML = '<div class="sheet"><button class="grip" data-act="toggleSheet" aria-label="Згорнути панель"></button>' + bioBox(p) +
       '<div class="between" style="align-items:flex-start"><div class="col" style="gap:4px;min-width:0">' +
-      '<div class="row small mute" style="flex-wrap:wrap"><label class="chip" style="height:26px;color:#111">Маршрут №<input id="rno" value="' + esc(rn) + '" placeholder="внести" style="width:84px;border:0;outline:0;background:transparent;font-weight:800"></label>' +
+      '<div class="row small mute" style="flex-wrap:wrap">' +
       (r ? (r.off ? 'Авто-маршрут вимкнено' : r.ids.length + ' з ' + r.total + ' адрес · ' + fdist(r.meters) + (r.walk ? ' пішки' : '')) : '') + '</div>' +
       '<div class="row" style="font-size:18px;font-weight:800">' + (idx >= 0 ? '<span class="numbadge">' + (idx + 1) + '</span>' : '') + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(addr(p)) + '</span></div>' +
       sheetIds(p) +
@@ -3048,8 +3055,6 @@
       '<button class="iconbtn" data-act="editPoint" data-id="' + p.id + '" aria-label="Редагувати точку" style="width:52px;height:52px;border:1.5px solid #E4E4E7;box-shadow:none">' + icon('edit', 18) + '</button>' +
       (idx >= 0 ? '<button class="iconbtn" data-act="skip" aria-label="Пропустити адресу" style="width:46px;height:46px;border:1.5px solid #E4E4E7;box-shadow:none">' + icon('skip') + '</button>' : '') + '</div></div>';
     var qr = $('#q-r'); if (qr) { qr.focus(); qr.onkeydown = function (e) { if (e.key === 'Enter') quickVisit(p.id, 'ok'); }; }
-    var rno = $('#rno');
-    if (rno) rno.onchange = function () { var m = Object.assign({}, S.meta.routeNo || {}); m[rkey] = rno.value.trim(); shareSet('routeNo', m); toast('Номер маршруту збережено'); };
   }
 
   /* ---------- Нова точка тапом по карті ---------- */
@@ -3137,8 +3142,18 @@
     return !!so[v];
   }
   /* попередження лише в простому режимі, і його можна закрити (до перезапуску застосунку) */
+  /* звичайний режим: хід збереження супутника — тихий рядок під фільтрами, а не повідомлення поверх кнопок */
+  function satNowText() { return S.satNow.done ? 'Супутник збережено' : 'Зберігаю супутник · ' + S.satNow.p + '%'; }
+  function satNowHtml() { return S.satNow ? '<div class="satln quiet" id="satnow" style="width:auto;align-self:flex-start">' + icon('globe', 16, 2.4) + '<span>' + satNowText() + '</span></div>' : ''; }
+  function satNote(st) {
+    S.satNow = st; var e = $('#satnow'), a = $('#apanel');
+    if (!st) { if (e) e.remove(); return; }
+    if (e) e.querySelector('span').textContent = satNowText(); else if (a && !S.meta.simple) a.insertAdjacentHTML('beforeend', satNowHtml());
+    if (st.done) setTimeout(function () { if (S.satNow === st) satNote(null); }, 4000);
+  }
+  function satQuiet() { return !S.meta.simple && /^#(map|all)/.test(location.hash); }
   function satLine() {
-    if (!S.meta.simple) return '';
+    if (!S.meta.simple) return satNowHtml();
     var sat = (S.meta.layer || 'scheme') === 'sat';
     if (sat && satAvail()) return '<div class="satln ok">' + icon('check', 18, 2.6) + '<span>Супутник є' + (posFresh() ? '. Ви на карті: ±' + Math.round(S.pos.acc) + ' м' : '') + '</span></div>';
     if (S.satHide) return '';
@@ -4634,7 +4649,7 @@
     var oldBk = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     var bkSide = '<span class="small" style="' + (oldBk ? 'color:#B45309;font-weight:700' : 'color:#71717A') + '">' + (S.meta.lastBackup ? 'копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>';
     return syncCard + prep +
-      foldBlock('set', '<span class="row" style="gap:10px">' + icon('gear', 20) + 'Налаштування</span>', '', normHtml() + phone) +
+      foldBlock('set', '<span class="row" style="gap:10px">' + icon('gear', 20) + (S.meta.simple ? 'Налаштування' : 'Норма й екран') + '</span>', '', normHtml() + phone) +
       foldBlock('data', '<span class="row" style="gap:10px">' + icon('db', 20) + 'Дані та копія</span>', bkSide, '<div class="prep">' + backup + tables + '</div>' +
         '<button class="btn" data-act="chkUpd"><span style="color:#22C55E;display:inline-flex">' + icon('sync', 18, 2.6) + '</span>Перевірити оновлення · v' + VERSION + '</button>' +
         '<div class="small mute">Версія ' + VERSION + ' · пристрій ' + esc(dev()) + ' · карта © OpenStreetMap, супутник © Esri</div>');
@@ -4644,8 +4659,9 @@
     bindSlider('dl', function (n) { setLimit(n).then(function () { toast('Ціль на день: ' + limLabel(n) + ' адрес'); var y = window.scrollY; render(); window.scrollTo(0, y); }); });
   }
   function renderSettings() {
-    if (S.points.size && me().login) return location.replace('#me');
-    app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">Дані й налаштування</h1></div>' + settingsBody(false) + '</div>';
+    var full = S.points.size && me().login;
+    if (full && S.meta.simple) return location.replace('#me');
+    app.innerHTML = '<div class="screen"><div class="row"><button class="iconbtn" data-act="back" aria-label="Назад">' + icon('back', 20, 2.4) + '</button><h1 class="h1" style="font-size:24px">' + (full ? 'Налаштування' : 'Дані й налаштування') + '</h1></div>' + settingsBody(!!full) + '</div>' + (full ? tabs('me') : '');
     bindSettings();
   }
 
