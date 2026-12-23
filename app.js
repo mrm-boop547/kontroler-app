@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.4';
+  var VERSION = '0.39.5';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2780,7 +2780,6 @@
   function updateMap() {
     if (!map || !mapReady || !map.getSource('pts')) return;
     drawBound();
-    var SFl = !!streetSel(); /* вулицю вже вибрано — підпис вулиці під кожною точкою зайвий */
     if (mapMode === 'sectors') {
       (S.markers || []).forEach(function (mk) { mk.remove(); }); S.markers = [];
       var sf = [], asg = SP && SP.assign ? SP.assign : {};
@@ -2806,7 +2805,7 @@
       var g = { type: 'Point', coordinates: [p.lon, p.lat] };
       var cvv = vstate(p); if (cvv && mapMode === 'route' && !S.filter) dim = false; /* відвідані не гасимо: видно, де вже був */
       var fa = !!TT && !TT[p.id] && p.id !== S.sel && !num;
-      var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: SFl || S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
+      var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
       if (S.dragId === p.id) pr.dim = true;
       var dg0 = isTheft(p) ? 'theft' : isDanger(p); if (dg0) pr.dng = dg0;
       var vs0 = vstate(p), cvx = cm[p.id]; if (vs0 === 'ok' || (cvx && cvx.result === 'empty')) pr.rd = true; else if (vs0) pr.vr = vs0;
