@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.6';
+  var VERSION = '0.39.7';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -822,11 +822,26 @@
     var u = me(), id = u.id, curMk = monthKey(), mk = S.meMon && S.meMon < curMk ? S.meMon : curMk;
     var mkName = MONTHS[+mk.slice(5) - 1].toLowerCase() + (mk.slice(0, 4) !== curMk.slice(0, 4) ? ' ' + mk.slice(0, 4) : '');
     var vis = S.visits.filter(function (v) { return v.by === id; }), visM = vis.filter(function (v) { return monthKey(new Date(v.ts)) === mk; });
-    var readM = visM.filter(function (v) { return v.result === 'ok'; }).length;
     var added = 0, addedM = 0, bound = 0, boundM = 0, first = curMk;
     vis.forEach(function (v) { var k = monthKey(new Date(v.ts)); if (k < first) first = k; });
     S.points.forEach(function (p) { if (p.createdBy === id) { added++; if ((p.created || '').slice(0, 7) === mk) addedM++; if (p.created && p.created.slice(0, 7) < first) first = p.created.slice(0, 7); } if (p.by === id && p.bound && /GPS|вручну/.test(p.src || '')) { bound++; if (monthKey(new Date(p.bound)) === mk) boundM++; } });
     var mArrow = function (dir, on) { return '<button class="iconbtn" data-act="meMon" data-v="' + dir + '" aria-label="' + (dir < 0 ? 'Попередній місяць' : 'Наступний місяць') + '"' + (on ? '' : ' disabled') + ' style="width:36px;height:36px;box-shadow:none;background:var(--bg);' + (on ? '' : 'opacity:.3') + '">' + icon(dir < 0 ? 'back' : 'right', 16, 2.4) + '</button>'; };
+    /* одне головне число, стовпчики по днях і коротка таблиця «за місяць / усього» */
+    var myData = function () {
+      var y = +mk.slice(0, 4), mo = +mk.slice(5), nD = new Date(y, mo, 0).getDate(), tdN = mk === curMk ? new Date().getDate() : 0, D = [], mx = 0, best = 0, bars = '';
+      S.points.forEach(function (p) { if (p.createdBy !== id || (p.created || '').slice(0, 7) !== mk) return; var n = +String(p.created).slice(8, 10); D[n] = (D[n] || 0) + 1; });
+      for (var i = 1; i <= nD; i++) if ((D[i] || 0) > mx) { mx = D[i]; best = i; }
+      for (i = 1; i <= nD; i++) bars += '<i class="' + (D[i] ? 'v' : '') + (i === tdN ? ' t' : '') + '" style="height:' + (D[i] ? Math.max(6, Math.round(D[i] / mx * 72)) : 3) + 'px"></i>';
+      var cnt = function (r) { return [visM, vis].map(function (L) { return L.filter(function (v) { return v.result === r; }).length; }); }, okN = cnt('ok'), noteN = cnt('note');
+      var rows = [['Пройдено адрес', visM.length, vis.length], ['Зчитано', okN[0], okN[1]], ['Записки', noteN[0], noteN[1]], ['Прив\'язано до місця', boundM, bound]].filter(function (x) { return x[2]; });
+      return '<div class="between">' + mArrow(-1, mk > first) + '<b style="font-size:16px">' + mkName.charAt(0).toUpperCase() + mkName.slice(1) + '</b>' + mArrow(1, mk < curMk) + '</div>' +
+        '<div class="between" style="align-items:flex-end"><div class="col" style="gap:0"><b class="my-n">' + fmt(addedM) + '</b><span class="small mute">' + plural(addedM, 'нова точка', 'нові точки', 'нових точок') + '</span></div>' +
+          (tdN ? '<div class="col" style="gap:0;text-align:right"><b style="font-size:20px">' + fmt(D[tdN] || 0) + '</b><span class="small mute">сьогодні</span></div>' : '') + '</div>' +
+        (mx ? '<div class="col" style="gap:6px"><div class="my-bars" role="img" aria-label="Нові точки по днях. Найбільше ' + mx + ', ' + best + ' числа">' + bars + '</div><div class="between small mute"><span>1</span><span>найбільше: ' + mx + ' за ' + best + ' число</span><span>' + nD + '</span></div></div>' : '') +
+        '<div class="my-tb"><span></span><span class="small mute">місяць</span><span class="small mute">усього</span><span>Нові точки</span><b>' + fmt(addedM) + '</b><b>' + fmt(added) + '</b>' +
+          rows.map(function (x) { return '<span>' + x[0] + '</span><b>' + fmt(x[1]) + '</b><b>' + fmt(x[2]) + '</b>'; }).join('') + '</div>' +
+        '<button class="btn sec" data-act="myPoints" style="height:46px">' + icon('pin', 18) + 'Мої точки на карті</button>';
+    };
     var ini = u.name.split(' ').map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase();
     app.innerHTML = '<div class="screen">' +
       '<div class="card big dark" style="gap:14px"><div class="row" style="gap:14px"><span style="width:56px;height:56px;border-radius:28px;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex-shrink:0">' + esc(ini) + '</span>' +
@@ -840,10 +855,7 @@
           '<button class="sh-big" data-act="ghSync" style="min-height:76px">' + icon('sync', 26, 2.4) + '<span><b>Надіслати дані</b><small' + (last && Date.now() - last < 864e5 ? ' class="okc">✓ надіслано о ' + new Date(last).toTimeString().slice(0, 5) : '>ще не надсилали сьогодні') + '</small></span></button></div>'; })() : '') +
       '<button class="card simple-sw" data-act="simpleMode" role="switch" aria-checked="' + (S.meta.simple ? 'true' : 'false') + '"><div class="col" style="gap:4px;flex-grow:1;min-width:0;text-align:left"><b style="font-size:17px">Простий режим</b><span class="small mute">Великі кнопки, точка ставиться лише там, де ви стоїте. Вимкнути можна тут же.</span></div><span class="sw' + (S.meta.simple ? ' on' : '') + '"></span></button>' +
       (S.meta.simple ? '<details class="sm-adv"><summary>' + icon('gear', 18) + 'Для старшого: статистика, синхронізація, налаштування</summary><div class="col" style="gap:12px;padding-top:12px">' : '') +
-      '<div class="card"><div class="between"><div class="h2" style="font-size:15px">Мої дані · ' + mkName + '</div><div class="row" style="gap:6px">' + mArrow(-1, mk > first) + mArrow(1, mk < curMk) + '</div></div>' +
-        '<div class="grid3"><div class="col"><b style="font-size:24px">' + fmt(visM.length) + '</b><span class="small mute">адрес пройдено</span></div><div class="col"><b style="font-size:24px">' + fmt(readM) + '</b><span class="small mute">зчитано</span></div><div class="col"><b style="font-size:24px">' + fmt(addedM) + '</b><span class="small mute">нових точок</span></div></div>' + (boundM ? '<div class="small mute">Прив\'язано за місяць: ' + fmt(boundM) + '</div>' : '') +
-        '<div class="small mute" style="line-height:1.5">За весь час: ' + fmt(vis.length) + ' адрес · ' + fmt(vis.filter(function (v) { return v.result === 'note'; }).length) + ' записок · внесено ' + fmt(added) + ' точок · прив\'язано ' + fmt(bound) + '</div>' +
-        '<button class="btn sec" data-act="myPoints" style="height:46px">' + icon('pin', 18) + 'Мої точки на карті</button></div>' +
+      foldBlock('my', '<span class="row" style="gap:10px">' + icon('chart', 20) + 'Мої дані</span>', '<span class="small mute" style="flex-shrink:0">+' + fmt(addedM) + ' за ' + mkName + '</span>', myData()) +
       (S.meta.simple ? settingsBody(true) + '</div></details>' : '<div class="card" style="gap:12px">' + ghCard() + straysBlock() + '</div>' + settingsLink()) +
 
       '</div>' + tabs('me');

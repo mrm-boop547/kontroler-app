@@ -619,3 +619,11 @@ button.sw{border:0;padding:0;cursor:pointer;flex-shrink:0}
 .tl-d{font-size:13px;font-weight:800;color:#A1A1AA}.tl-bar.in .tl-d{color:#111}
 .tl-w{font-size:11px;font-weight:600;color:#A1A1AA;height:13px}.tl-bar.we .tl-w{color:#D4D4D8}
 .tl-bar.sel .tl-b{outline:2px solid #111;outline-offset:1px}
+/* «Мої дані»: головне число, стовпчики по днях, таблиця */
+.my-n{font-size:40px;line-height:1.05;letter-spacing:-.02em}
+.my-bars{display:flex;align-items:flex-end;gap:3px;height:72px}
+.my-bars i{flex:1;min-width:0;border-radius:3px;background:#E4E4E7}
+.my-bars i.v{background:#A1A1AA}
+.my-bars i.t{background:#111}
+.my-tb{display:grid;grid-template-columns:1fr auto auto;column-gap:22px;row-gap:10px;align-items:baseline;font-size:15px}
+.my-tb>:nth-child(3n+2),.my-tb>:nth-child(3n){text-align:right}
