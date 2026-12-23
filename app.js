@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.3';
+  var VERSION = '0.39.4';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -409,7 +409,32 @@
     if (on && !p.ruinTs) { p.ruinTs = Date.now(); p.status = 'n'; } else if (!on && p.ruinTs) delete p.ruinTs;
     var th = isTheft(p); if (th && !p.theftTs) p.theftTs = Date.now(); else if (!th && p.theftTs) { delete p.theftTs; delete p.theftNote; }
   }
-  function savePoint(p) { ruinMark(p); p.updated = Date.now(); p.by = me().id; scheduleSync(); return put('points', p); }
+  /* Здолбунів: «Устима Кармелюка» і «Кармелюка» — одна вулиця. Будинки 6 і 8 багатоквартирні, їх писали в назву вулиці,
+     а квартиру в номер: «Устима Кармелюка 6», «1» → «Кармелюка», «6/1». Повторно правило нічого не змінює */
+  var KARM = /^(?:вул\.?\s*|вулиця\s+)?(устима\s+)?кармелюка(?:\s*,?\s*([68]))?$/i;
+  function fixStreet(p) {
+    if (String(p.village || '').trim() !== 'Здолбунів') return false;
+    var m = KARM.exec(String(p.street || '').replace(/\s+/g, ' ').trim()); if (!m || (!m[1] && !m[2])) return false;
+    var h = String(p.house || '').trim().replace(/^кв(артира)?\.?\s*/i, '');
+    p.street = 'Кармелюка';
+    if (m[2]) p.house = !h ? m[2] : h.replace(/\s/g, '').indexOf(m[2] + '/') === 0 ? h.replace(/\s/g, '') : m[2] + '/' + h;
+    return true;
+  }
+  /* після завантаження й кожного обміну. Час зміни +1 мс: новіша правка колеги завжди переможе */
+  function fixStreets() {
+    var L = []; S.points.forEach(function (p) { if (fixStreet(p)) { p.updated = (p.updated || 0) + 1; L.push(p); } });
+    if (!L.length) return Promise.resolve();
+    var cfg = S.meta.routeCfg, st = cfg && cfg.streets && cfg.streets['Здолбунів'], job = null;
+    if (st && st.some(function (x) { return x !== 'Кармелюка' && KARM.test(x); })) {
+      var nl = []; st.forEach(function (x) { if (KARM.test(x)) x = 'Кармелюка'; if (nl.indexOf(x) < 0) nl.push(x); });
+      job = setMeta('routeCfg', Object.assign({}, cfg, { streets: Object.assign({}, cfg.streets, { 'Здолбунів': nl }) }));
+    }
+    return Promise.all([job, new Promise(function (ok) { var tx = db.transaction('points', 'readwrite'); L.forEach(function (p) { tx.objectStore('points').put(p); }); tx.oncomplete = tx.onerror = ok; })]).then(function () {
+      invalidate(); S.route = null; scheduleSync();
+      setTimeout(function () { toast('Вулиця Кармелюка: оновлено адрес ' + L.length); }, 1500);
+    });
+  }
+  function savePoint(p) { ruinMark(p); fixStreet(p); p.updated = Date.now(); p.by = me().id; scheduleSync(); return put('points', p); }
   function newVisit(o) { o.ts = o.ts || Date.now(); o.by = me().id; o.uid = dev() + '-' + o.ts.toString(36); scheduleSync(); return o; }
 
   /* ---------- GPS ---------- */
@@ -4875,7 +4900,7 @@
       var mg = S.meta.merged || {}; S.visits.forEach(function (v) { if (mg[v.pointId]) v.pointId = mg[v.pointId]; });
       if (!S.meta.device) setMeta('device', (S.meta.me && S.meta.me.id && !S.meta.me.login ? S.meta.me.id : Math.random().toString(36).slice(2, 8)));
       if (!S.meta.me) return setMeta('me', { id: Math.random().toString(36).slice(2, 8), name: '' });
-    });
+    }).then(fixStreets);
   }
   function boot() {
     app = $('#app');
