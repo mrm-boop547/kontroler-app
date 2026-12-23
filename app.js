@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.2';
+  var VERSION = '0.39.3';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -4645,7 +4645,11 @@
         '<div class="small mute" style="line-height:1.5">На телефоні ' + fmt(S.points.size) + ' точок і ' + fmt(S.visits.length) + ' відміток. Вони зберігаються лише тут' + (persisted ? ', захист від автоочищення браузером увімкнено' : '') + '. Робіть копію хоча б раз на кілька днів.</div></div>';
     var phone = installCard(false) + '<div class="col" style="gap:8px"><button class="opt' + (S.meta.keepAwake !== false ? ' on' : '') + '" data-act="keepAwake" style="flex-direction:row;align-items:center;justify-content:space-between;min-height:56px"><span class="col" style="gap:2px;text-align:left"><b style="font-size:15px">Екран не гасне під час обходу</b><small>на карті і в картці абонента</small></span><span class="sw' + (S.meta.keepAwake !== false ? ' on' : '') + '"></span></button></div>';
     /* «Я»: щоденне розгорнуте (синхронізація, підготовка до виїзду), рідкісне — у згорнутих «Налаштування» і «Дані та копія» */
-    var prep = '<div class="card" style="gap:4px"><div class="col" style="gap:2px;padding-bottom:6px"><div class="h2">Підготовка до виїзду</div><span class="small mute">Супутник села й схема вулиць зберігаються самі, коли ви обираєте село і є інтернет</span></div>' + offline + '</div>';
+    /* згорнуто: видно лише, чи все збережено для роботи без інтернету */
+    var sm = S.meta.satOff || {}, sn = Object.keys(sm).length, cv = village() && village() !== ALL ? village() : null, ready = off && sn && (!cv || sm[cv]);
+    var snW = sn % 10 === 1 && sn % 100 !== 11 ? 'село' : sn % 10 >= 2 && sn % 10 <= 4 && (sn % 100 < 12 || sn % 100 > 14) ? 'села' : 'сіл';
+    var prep = foldBlock('prep', '<span class="row" style="gap:10px">' + icon('cloud', 20) + 'Підготовка до виїзду</span>', '<span class="small" style="flex-shrink:0;font-weight:700;color:' + (ready ? '#15803D">✓ ' + sn + ' ' + snW : '#B45309">не готово') + '</span>',
+      '<span class="small mute">Супутник села й схема вулиць зберігаються самі, коли ви обираєте село і є інтернет</span>' + offline);
     var oldBk = !S.meta.lastBackup || Date.now() - S.meta.lastBackup > 3 * 864e5;
     var bkSide = '<span class="small" style="' + (oldBk ? 'color:#B45309;font-weight:700' : 'color:#71717A') + '">' + (S.meta.lastBackup ? 'копія ' + dt(S.meta.lastBackup) : 'копії ще немає') + '</span>';
     return syncCard + prep +
