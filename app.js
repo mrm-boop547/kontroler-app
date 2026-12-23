@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.5';
+  var VERSION = '0.39.6';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -2935,10 +2935,9 @@
       '<span class="vsq" style="margin-left:8px"></span><b>' + v + '</b>' + (full ? '<span class="small mute" style="margin-left:2px">без показника цього міс.</span>' : '') + '</button>';
   }
   /* № лічильника і ПІБ (з даних обленерго; після синхронізації заповнюються самі) */
-  function shortName(fio) { var w = String(fio || '').trim().split(/\s+/); if (!w[0]) return ''; return w[0] + (w[1] ? ' ' + w[1].charAt(0) + '.' : '') + (w[2] ? ' ' + w[2].charAt(0) + '.' : ''); }
   function sheetIds(p) {
     var f = p.fields || {};
-    return '<div class="ids">' + (f.serial ? '<span class="ids-n">№ <b>' + esc(f.serial) + '</b></span>' : '') + '<span class="ids-f">' + (f.fio ? esc(shortName(f.fio)) : '<span class="mute">ПІБ —</span>') + '</span></div>';
+    return '<div class="ids">' + (f.serial ? '<span class="ids-n">№ <b>' + esc(f.serial) + '</b></span>' : '') + '<span class="ids-f">' + (f.fio ? esc(String(f.fio).trim()) : '<span class="mute">ПІБ —</span>') + '</span></div>';
   }
   function quickHtml(p, idx) {
     var cv = cycleMap()[p.id];
@@ -3068,11 +3067,11 @@
     }
     el.innerHTML = '<div class="sheet"><button class="grip" data-act="toggleSheet" aria-label="Згорнути панель"></button>' + bioBox(p) +
       '<div class="between" style="align-items:flex-start"><div class="col" style="gap:4px;min-width:0">' +
-      '<div class="row small mute" style="flex-wrap:wrap">' +
-      (r ? (r.off ? 'Авто-маршрут вимкнено' : r.ids.length + ' з ' + r.total + ' адрес · ' + fdist(r.meters) + (r.walk ? ' пішки' : '')) : '') + '</div>' +
+      /* рядки про маршрут — лише коли він увімкнений і точка в ньому; доступ видно кольоровою крапкою */
+      (r && !r.off ? '<div class="small mute">' + r.ids.length + ' з ' + r.total + ' адрес · ' + fdist(r.meters) + (r.walk ? ' пішки' : '') + '</div>' : '') +
       '<div class="row" style="font-size:18px;font-weight:800">' + (idx >= 0 ? '<span class="numbadge">' + (idx + 1) + '</span>' : '') + '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(addr(p)) + '</span></div>' +
       sheetIds(p) +
-      '<div class="small mute">' + (idx === 0 ? 'Наступна' : idx > 0 ? 'У маршруті' : 'Поза маршрутом') + (d ? ' · ' + d : '') + ' · ' + ST[p.status].label.toLowerCase() + '</div>' +
+      (idx >= 0 ? '<div class="small mute">' + (idx === 0 ? 'Наступна' : 'У маршруті') + (d ? ' · ' + d : '') + '</div>' : '') +
       '</div>' + pDot(p) + '</div>' +
       quickHtml(p, idx) +
       '<div class="row"><a class="btn" href="#card/' + p.id + '" style="flex-grow:1;height:52px">Відкрити картку ' + icon('arrow', 18, 2.4) + '</a>' +
