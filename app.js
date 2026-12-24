@@ -2,7 +2,7 @@
    Усі дані зберігаються лише на цьому телефоні (IndexedDB). */
 (function () {
   'use strict';
-  var VERSION = '0.39.7';
+  var VERSION = '0.39.8';
 
   /* ---------- довідники ---------- */
   var ST = {
@@ -106,12 +106,12 @@
   /* відключений лічильник: позначка вручну (редагування точки) або з даних обленерго — статус установки / примітка «Відключений…» */
   function isOff(p) { if (p.off != null) return !!p.off; var f = p.fields || {}; var is = f.instStatus || ''; return (/відключ/i.test(is) && !/не\s*відключ/i.test(is)) || /^Відключений/.test(f.noteSel || ''); }
   function addr0(p) { return [p.street, p.house].filter(Boolean).join(', ') || (p.note ? p.note.slice(0, 40) : 'Без адреси'); }
-  /* небезпека для контролера, за пріоритетом: неадекватний споживач → собака → камера.
+  /* небезпека для контролера: неадекватний споживач, собака, камера.
      Береться з міток, а якщо міток немає — з орієнтиру (коментарі з MAPS.ME) */
   var BAD_RE = /неадекват|випива|п'яниц|агресивн(ий|а) (власник|господар|жін|чолов|спожив)|обережно|скандал|погрожу|божевіль/i;
   var DOG_RE = /собак|пес\b|псина|вівчар|пітбул|алабай|ротвейлер|🐶/i;
   var CAM_RE = /камер/i;
-  /* біологічна небезпека: сморід, антисанітарія — не заходити за жодних умов (найвищий пріоритет) */
+  /* біологічна небезпека: сморід, антисанітарія — не заходити за жодних умов */
   var BIO_RE = /смерд|сморід|антисаніт|нечистот|біонебезп|біологічн\S* небезп/i;
   function isBio(p) { return (p.tags || []).indexOf('bio') >= 0 || BIO_RE.test(p.note || ''); }
   function bioBox(p) { return isBio(p) ? '<div class="biobox">' + bioSvg(26) + '<div class="col" style="gap:2px;min-width:0"><b>Біологічна небезпека</b><span>Не заходити за жодних умов. Адресу прибрано з маршруту.</span></div></div>' : ''; }
@@ -138,13 +138,11 @@
     }
     return '';
   }
-  function isDanger(p) {
+  /* значки на шпильці: найважливіші дві примітки. Спершу неадекватний і собака, далі інша небезпека, потім решта */
+  var MARKS = ['bad', 'dog', 'bio', 'ruin', 'theft', 'cam', 'off', 'eve', 'wk', 'owner', 'call', 'summer', 'facade'], MARK_DG = { bad: 1, dog: 1, bio: 1, ruin: 1, theft: 1, cam: 1 };
+  function marksOf(p) {
     var t = p.tags || [], n = p.note || '';
-    if (isBio(p)) return 'bio';
-    if (t.indexOf('bad') >= 0 || BAD_RE.test(n)) return 'bad';
-    if (t.indexOf('dog') >= 0 || DOG_RE.test(n)) return 'dog';
-    if (t.indexOf('cam') >= 0 || CAM_RE.test(n)) return 'cam';
-    return '';
+    return MARKS.filter(function (k) { return k === 'off' ? isOff(p) : k === 'bio' ? isBio(p) : t.indexOf(k) >= 0 || (k === 'bad' && BAD_RE.test(n)) || (k === 'dog' && DOG_RE.test(n)) || (k === 'cam' && CAM_RE.test(n)); });
   }
   function isRuin(p) { return (p.tags || []).indexOf('ruin') >= 0; }
   function isTheft(p) { return (p.tags || []).indexOf('theft') >= 0; }
@@ -1253,7 +1251,8 @@
       }).join('') + (dup.length ? '<p style="color:#B91C1C;margin-top:8px"><b>Кілька телефонів під одним іменем:</b> ' + esc(dup.join(', ')) + '. Найімовірніше, телефон налаштували з чужої резервної копії. На тому телефоні: «Я» → кнопка зі стрілками біля імені («Змінити контролера») → увійти під своїм ПІБ і табельним. Олівець для цього не підходить: він переносить усі записи старого імені.</p>' : '');
   }
   function showInfo(k) {
-    if (k === 'ptflags') return infoSheet('Особливості точки', '<p><b>Юридичний споживач.</b> Точка фіолетова на карті; доступ (зелений, жовтий, червоний) лишається в картці.</p>' +
+    if (k === 'ptflags') return infoSheet('Особливості точки', '<p><b>Значки на карті.</b> На шпильці видно дві найважливіші примітки: спершу неадекватний споживач і собака, далі інша небезпека, потім решта. Червоний значок: небезпека, чорний: решта.</p>' +
+      '<p><b>Юридичний споживач.</b> Точка фіолетова на карті; доступ (зелений, жовтий, червоний) лишається в картці.</p>' +
       '<p><b>Лічильник відключено.</b> На карті й у назві з\'являється «(відключено)». Знімати так само: фото лічильника і актуальний показник.</p>' +
       '<p><b>Аварійний будинок.</b> Ніхто не живе, загроза обриву проводів. Статус одразу «Не живуть», точка потрапляє в «Викликати бригаду», на карті червоний трикутник «!».</p>');
     if (k === 'sat') return infoSheet('Супутник без інтернету', '<p>Вибери село на головній і натисни «Зберегти супутник». Застосунок знайде межі села на карті OpenStreetMap і завантажить знімки всього села з запасом довкола, до окремих будинків, а також навколо всіх внесених точок. Якщо меж на карті немає, береться район навколо точок. Одне село ≈10–30 МБ, 1–3 хв. Для вже збережених сіл натисни «Оновити», щоб дозавантажити. Краще через Wi-Fi або перед виїздом.</p><p>Без інтернету карта показує збережене так само, як з інтернетом. Тримаємо до ' + SAT_MAX + ' сіл; найстаріші прибираються самі, або хрестиком.</p><p class="mute">Знімки © Esri. Для особистої роботи в полі; при впровадженні на все обленерго супутник для офлайну варто оформити ліцензією.</p>');
@@ -2633,6 +2632,14 @@
     mkb('b-bio', '#B91C1C', function (g) { g.lineWidth = 3; [[27, 20], [21, 31], [33, 31]].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 6.5, 0, Math.PI * 2); g.stroke(); }); });
     mkb('b-theft', '#DC2626', function (g) { g.lineWidth = 0; g.beginPath(); g.moveTo(30, 12); g.lineTo(18, 30); g.lineTo(26, 30); g.lineTo(23, 42); g.lineTo(36, 24); g.lineTo(28, 24); g.closePath(); g.fill(); g.lineWidth = 3.5; g.strokeStyle = '#DC2626'; g.beginPath(); g.moveTo(14, 14); g.lineTo(40, 40); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(16, 13); g.lineTo(41, 38); g.stroke(); });
     mkb('b-off', '#111111', function (g) { g.lineWidth = 4; g.beginPath(); g.arc(27, 29, 9, -Math.PI * 0.3, Math.PI * 1.3); g.stroke(); g.beginPath(); g.moveTo(27, 15); g.lineTo(27, 26); g.stroke(); });
+    /* решта приміток — ті самі символи, що в tagIco (сітка 36×36) */
+    var ln = function (name, d) { mkb(name, '#111111', function (g) { g.translate(27, 27); g.scale(1.25, 1.25); g.translate(-18, -18); g.lineWidth = 2.6; g.stroke(new Path2D(d)); }); };
+    ln('b-eve', 'M26 18a8 8 0 1 1-16 0a8 8 0 1 1 16 0M18 13v5l3 2');
+    ln('b-wk', 'M10 12h16v14h-16zM10 17h16M14 9.5v4M22 9.5v4');
+    ln('b-owner', 'M22 14a4 4 0 1 1-8 0a4 4 0 1 1 8 0M10.5 27c1-4.5 4-7 7.5-7s6.5 2.5 7.5 7');
+    ln('b-call', 'M13 10l3 4-2 2c1 3 3 5 6 6l2-2 4 3-2 3c-7 0-13-6-13-13z');
+    ln('b-summer', 'M22.5 18a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0M18 8.5v2M18 25.5v2M8.5 18h2M25.5 18h2M11.3 11.3l1.4 1.4M23.3 23.3l1.4 1.4M11.3 24.7l1.4-1.4M23.3 12.7l1.4-1.4');
+    ln('b-facade', 'M10.5 26V17l7.5-6.5 7.5 6.5v9z');
   }
   function addLayers() {
     mapReady = true;
@@ -2703,7 +2710,7 @@
       g.beginPath(); g.arc(18, 19.3, 4.2, 0, Math.PI * 2); g.fillStyle = '#F59E0B'; g.fill(); g.beginPath(); g.arc(18, 19.3, 2.2, 0, Math.PI * 2); g.fillStyle = '#111'; g.fill();
     });
     /* ВІДДАЛЕНО: мала точка + крапка-позначка (червона — небезпека, чорна — відключено), без значків, що налазять */
-    map.addLayer({ id: 'pts-flag', type: 'circle', source: 'pts', maxzoom: PIN_Z, filter: ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]], paint: {
+    map.addLayer({ id: 'pts-flag', type: 'circle', source: 'pts', maxzoom: PIN_Z, filter: ['has', 'dng'], paint: {
       'circle-radius': 4, 'circle-color': '#DC2626', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1.5, 'circle-translate': [6, -6],
       'circle-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, ['==', ['get', 'fa'], true], 0.35, 1], 'circle-stroke-opacity': ['case', ['==', ['get', 'dim'], true], 0.12, 1] } });
     map.addLayer({ id: 'pts-flag-off', type: 'circle', source: 'pts', maxzoom: PIN_Z, filter: ['==', ['get', 'off'], true], paint: {
@@ -2725,14 +2732,14 @@
     map.addLayer({ id: 'pts-street', type: 'symbol', source: 'pts', minzoom: PIN_Z + 0.5, filter: ['all', ['!', ['has', 'vr']], ['!=', ['get', 's'], ''], ['!=', ['get', 'dim'], true]], layout: {
       'text-field': ['get', 's'], 'text-font': ['Noto Sans Bold'], 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 0.3], 'text-max-width': 10, 'text-optional': true, 'text-padding': 1 },
       paint: { 'text-color': '#111111', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.8, 'text-opacity': ['case', ['==', ['get', 'fa'], true], 0.35, 1] } });
-    /* значок мітки торкається голівки шпильки зовні (під 45°): праворуч — небезпека (червоний), ліворуч — відключено (чорний) */
-    map.addLayer({ id: 'pts-badge', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['any', ['has', 'dng'], ['==', ['get', 'ruin'], true]]], layout: {
+    /* значок мітки торкається голівки шпильки зовні (під 45°): праворуч — головна примітка, ліворуч — друга. Небезпека червона, решта чорні */
+    map.addLayer({ id: 'pts-badge', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['has', 'm1']], layout: {
       'icon-size': ['coalesce', ['get', 'k'], 1],
-      'icon-image': ['case', ['==', ['get', 'ruin'], true], 'b-ruin', ['match', ['get', 'dng'], 'theft', 'b-theft', 'bio', 'b-bio', 'bad', 'b-bad', 'dog', 'b-dog', 'b-cam']],
+      'icon-image': ['get', 'm1'],
       'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [18.5, -44.5]], ['literal', [16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': OPA } });
-    map.addLayer({ id: 'pts-badge-off', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['==', ['get', 'off'], true]], layout: {
-      'icon-image': 'b-off', 'icon-size': ['coalesce', ['get', 'k'], 1], 'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [-18.5, -44.5]], ['literal', [-16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+    map.addLayer({ id: 'pts-badge-off', type: 'symbol', source: 'pts', minzoom: PIN_Z, filter: ['all', ['!', ['has', 'vr']], ['has', 'm2']], layout: {
+      'icon-image': ['get', 'm2'], 'icon-size': ['coalesce', ['get', 'k'], 1], 'icon-offset': ['case', ['==', ['get', 'sel'], true], ['literal', [-18.5, -44.5]], ['literal', [-16.3, -38]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true },
       paint: { 'icon-opacity': OPA } });
     mk('v-ok', '#2563EB', '#2563EB', true);
     mk('v-no', '#FFFFFF', '#2563EB', false);
@@ -2817,9 +2824,9 @@
       var g = { type: 'Point', coordinates: [p.lon, p.lat] };
       var cvv = vstate(p); if (cvv && mapMode === 'route' && !S.filter) dim = false; /* відвідані не гасимо: видно, де вже був */
       var fa = !!TT && !TT[p.id] && p.id !== S.sel && !num;
-      var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), ruin: isRuin(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
+      var pr = { k: S.meta.simple ? 1.15 : 1, h: String(p.house || ''), s: S.meta.simple ? '' : shortSt(p.street), fa: fa, id: p.id, off: isOff(p), jur: isJur(p), st: p.status, num: S.filter ? 0 : num, sel: p.id === S.sel, dim: dim || (!!cvv && !!S.meta.hideDone && p.id !== S.sel) };
       if (S.dragId === p.id) pr.dim = true;
-      var dg0 = isTheft(p) ? 'theft' : isDanger(p); if (dg0) pr.dng = dg0;
+      var mk0 = marksOf(p); if (mk0.some(function (k) { return MARK_DG[k]; })) pr.dng = true; if (mk0[0]) pr.m1 = 'b-' + mk0[0]; if (mk0[1]) pr.m2 = 'b-' + mk0[1];
       var vs0 = vstate(p), cvx = cm[p.id]; if (vs0 === 'ok' || (cvx && cvx.result === 'empty')) pr.rd = true; else if (vs0) pr.vr = vs0;
       feats.push({ type: 'Feature', geometry: g, properties: pr });
       if (!dim || (mapMode === 'route' && !S.filter)) lbl.push({ type: 'Feature', geometry: g, properties: { h: (p.house || '') + (isOff(p) ? ' · відкл.' : ''), a: addr(p) } });
